@@ -1,18 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
-  Settings,
   Volume2,
   Bell,
-  Download,
-  Upload,
   Flame,
   Check,
-  CheckCircle2,
-  Smartphone,
-  Play,
-  RotateCcw,
-  Sparkles
+  Play
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -29,14 +22,12 @@ export default function SettingsModal({
   isOpen,
   onClose,
   tasks = [],
-  onImportTasks,
   onShowToast,
 }) {
   const [selectedTone, setSelectedTone] = useState('chime');
   const [playingTone, setPlayingTone] = useState(null);
   const [notifStatus, setNotifStatus] = useState('default');
   const [streakInfo, setStreakInfo] = useState({ count: 0, activeToday: false });
-  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -75,55 +66,6 @@ export default function SettingsModal({
     }
   };
 
-  // Export Tasks to JSON file
-  const handleExportBackup = () => {
-    const dataStr =
-      'data:text/json;charset=utf-8,' +
-      encodeURIComponent(JSON.stringify(tasks || [], null, 2));
-    const downloadAnchor = document.createElement('a');
-    const dateStr = new Date().toISOString().split('T')[0];
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute(
-      'download',
-      `recall-me-backup-${dateStr}.json`
-    );
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-    if (onShowToast) onShowToast('Backup exported successfully! 📥');
-  };
-
-  // Import Tasks from JSON file
-  const handleImportClick = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    }
-  };
-
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const imported = JSON.parse(event.target.result);
-        if (Array.isArray(imported)) {
-          if (onImportTasks) {
-            onImportTasks(imported);
-          }
-          if (onShowToast) onShowToast(`Imported ${imported.length} tasks! 📤`);
-          onClose();
-        } else {
-          alert('Invalid backup file. Must be a list of tasks.');
-        }
-      } catch (err) {
-        alert('Could not parse JSON backup file: ' + err.message);
-      }
-    };
-    reader.readAsText(file);
-  };
-
   return (
     <AnimatePresence>
       {isOpen && (
@@ -156,7 +98,7 @@ export default function SettingsModal({
                     Settings & Preferences
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    Recall-me alarm ringtones, habit streak & data backup
+                    Recall-me alarm ringtones, habit streak & notifications
                   </p>
                 </div>
               </div>
@@ -276,41 +218,6 @@ export default function SettingsModal({
                     Enable
                   </button>
                 )}
-              </div>
-
-              {/* 4. Backup & Data Portability */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-2">
-                  Data Backup & Restore
-                </label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {/* Export */}
-                  <button
-                    type="button"
-                    onClick={handleExportBackup}
-                    className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer shadow-sm"
-                  >
-                    <Download className="w-4 h-4 text-indigo-500" />
-                    <span>Export (.json)</span>
-                  </button>
-
-                  {/* Import */}
-                  <button
-                    type="button"
-                    onClick={handleImportClick}
-                    className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-cyan-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer shadow-sm"
-                  >
-                    <Upload className="w-4 h-4 text-cyan-400" />
-                    <span>Import Backup</span>
-                  </button>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    accept=".json"
-                    className="hidden"
-                  />
-                </div>
               </div>
             </div>
 

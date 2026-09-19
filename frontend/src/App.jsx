@@ -537,10 +537,6 @@ export default function App() {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         tasks={tasks}
-        onImportTasks={(importedTasks) => {
-          saveLocalTasks(importedTasks);
-          loadTasks();
-        }}
         onShowToast={showToast}
       />
 
