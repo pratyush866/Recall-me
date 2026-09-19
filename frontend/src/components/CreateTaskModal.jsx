@@ -135,7 +135,7 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask }) {
           <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
-                <CheckSquare className="w-5 h-5" />
+                <Sparkles className="w-5 h-5" />
               </div>
               <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
                 Create New Task

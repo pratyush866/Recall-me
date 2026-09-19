@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { CheckSquare, Plus, Sun, Moon, Sparkles, Bell, Volume2, Calendar, Clock, Smartphone, Settings, Flame } from 'lucide-react';
+import { Plus, Sun, Moon, Sparkles, Bell, Volume2, Calendar, Clock, Smartphone, Settings, Flame } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { playAlarmSound } from '../utils/alarmEngine';
+import AppLogo from './AppLogo';
 
 export default function Header({
   onOpenCreateModal,
@@ -63,18 +64,8 @@ export default function Header({
     >
       {/* Brand & Live Date/Time */}
       <div className="flex items-center gap-3.5 min-w-0">
-        <motion.div
-          whileHover={{ scale: 1.06, rotate: 2 }}
-          whileTap={{ scale: 0.95 }}
-          className="relative group cursor-pointer shrink-0"
-        >
-          {/* Animated Glow Ring */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-400 rounded-2xl blur-md opacity-70 group-hover:opacity-100 transition duration-500 animate-pulse" />
-          
-          <div className="relative w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center shadow-lg">
-            <CheckSquare className="w-6 h-6 text-indigo-600 dark:text-cyan-400" />
-          </div>
-        </motion.div>
+        {/* Brand AppLogo (Replaces old tick icon with modern sonic reminder emblem) */}
+        <AppLogo onClick={onOpenSettings} />
 
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
@@ -180,14 +171,20 @@ export default function Header({
 
         {/* Settings Button */}
         <motion.button
+          id="header-settings-btn"
           type="button"
-          whileHover={{ scale: 1.05 }}
+          whileHover={{ scale: 1.06 }}
           whileTap={{ scale: 0.92 }}
-          onClick={onOpenSettings}
-          title="Settings & Sound Tones"
-          className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-400 shadow-sm transition-all cursor-pointer hover:border-indigo-500/40"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onOpenSettings();
+          }}
+          title="Settings, Sound Tones & Data"
+          className="flex items-center gap-1.5 p-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-400 hover:border-indigo-500/50 shadow-sm transition-all cursor-pointer"
         >
           <Settings className="w-4 h-4" />
+          <span className="hidden lg:inline text-xs font-bold">Settings</span>
         </motion.button>
 
         {/* Create Task Button (High-End Vibrant Gradient CTA) */}

@@ -10,6 +10,7 @@ import InstallModal from './components/InstallModal';
 import SettingsModal from './components/SettingsModal';
 import BottomNav from './components/BottomNav';
 import { getStreak, recordTaskCompletion } from './utils/streakEngine';
+import { saveLocalTasks } from './utils/offlineStorage';
 import * as api from './api';
 import { RefreshCw, CheckCircle2, Bell, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -486,10 +487,8 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         tasks={tasks}
         onImportTasks={(importedTasks) => {
-          import('./utils/offlineStorage').then(({ saveLocalTasks }) => {
-            saveLocalTasks(importedTasks);
-            loadTasks();
-          });
+          saveLocalTasks(importedTasks);
+          loadTasks();
         }}
         onShowToast={showToast}
       />
