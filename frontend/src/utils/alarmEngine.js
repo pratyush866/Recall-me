@@ -1,0 +1,232 @@
+/**
+ * AlarmEngine.js
+ * Handles sound alerts + browser push notifications for Personal Work reminders.
+ * Includes multiple Web Audio synthesized alarm tones!
+ */
+
+// ─── Tone Definitions ────────────────────────────────────────────────────────
+export const ALARM_TONES = [
+  {
+    id: 'chime',
+    name: 'Gentle Chime',
+    emoji: '🔔',
+    description: 'Pleasant major chord bells — calm & relaxing',
+  },
+  {
+    id: 'digital',
+    name: 'Digital Alarm',
+    emoji: '⏰',
+    description: 'Classic wake-up digital beeps — high alert',
+  },
+  {
+    id: 'melody',
+    name: 'Ascending Melody',
+    emoji: '🎶',
+    description: 'Uplifting modern harmonic notes',
+  },
+  {
+    id: 'cyber',
+    name: 'Cyber Pulse',
+    emoji: '⚡',
+    description: 'Futuristic sci-fi energy laser chime',
+  },
+];
+
+const SOUND_PREF_KEY = 'personal_work_alarm_tone';
+
+export function getAlarmTone() {
+  return localStorage.getItem(SOUND_PREF_KEY) || 'chime';
+}
+
+export function setAlarmTone(toneId) {
+  localStorage.setItem(SOUND_PREF_KEY, toneId);
+}
+
+// ─── Sound Engine (Web Audio API) ────────────────────────────────────────────
+let audioCtx = null;
+
+function getAudioContext() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioCtx;
+}
+
+/**
+ * Play a specific synthesized tone
+ */
+export function playTonePreview(toneId) {
+  try {
+    const ctx = getAudioContext();
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    const now = ctx.currentTime;
+
+    switch (toneId) {
+      case 'digital': {
+        // Digital alarm: 3 double beeps
+        [0, 0.12, 0.35, 0.47, 0.7, 0.82].forEach((offset) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(987.77, now + offset); // B5
+          gain.gain.setValueAtTime(0.18, now + offset);
+          gain.gain.setValueAtTime(0, now + offset + 0.08);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.09);
+        });
+        break;
+      }
+
+      case 'melody': {
+        // Uplifting melody: D5, F#5, A5, D6, E6
+        const notes = [587.33, 739.99, 880.0, 1174.66, 1318.51];
+        const gaps = [0, 0.16, 0.32, 0.48, 0.68];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + gaps[i]);
+          gain.gain.setValueAtTime(0, now + gaps[i]);
+          gain.gain.linearRampToValueAtTime(0.3, now + gaps[i] + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + gaps[i] + 0.35);
+          osc.start(now + gaps[i]);
+          osc.stop(now + gaps[i] + 0.38);
+        });
+        break;
+      }
+
+      case 'cyber': {
+        // Cyber pulse: Frequency modulation sweep
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(1200, now + 0.25);
+        osc.frequency.exponentialRampToValueAtTime(400, now + 0.5);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.65);
+        break;
+      }
+
+      case 'chime':
+      default: {
+        // Gentle chime: C5, E5, G5, C6
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const durations = [0.2, 0.2, 0.2, 0.6];
+        const gaps = [0, 0.18, 0.36, 0.56];
+
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          osc.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + gaps[i]);
+          gainNode.gain.setValueAtTime(0, now + gaps[i]);
+          gainNode.gain.linearRampToValueAtTime(0.35, now + gaps[i] + 0.03);
+          gainNode.gain.exponentialRampToValueAtTime(0.001, now + gaps[i] + durations[i]);
+          osc.start(now + gaps[i]);
+          osc.stop(now + gaps[i] + durations[i] + 0.05);
+        });
+        break;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not play tone preview:', err);
+  }
+}
+
+/**
+ * Play user's preferred alarm sound (repeats twice for emphasis)
+ */
+export function playAlarmSound() {
+  const toneId = getAlarmTone();
+  playTonePreview(toneId);
+
+  // Repeat once after 1.2s
+  setTimeout(() => {
+    playTonePreview(toneId);
+  }, 1250);
+}
+
+// ─── Browser Notification ─────────────────────────────────────────────────────
+
+export async function requestNotificationPermission() {
+  if (!('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'granted') return 'granted';
+  if (Notification.permission === 'denied') return 'denied';
+  return await Notification.requestPermission();
+}
+
+export function showTaskNotification(taskTitle, taskCategory = 'Task', priority = 'Medium') {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  const priorityEmoji = { High: '🔴', Medium: '🟡', Low: '🟢' }[priority] || '🔔';
+
+  try {
+    const notification = new Notification('⏰ Personal Work Reminder', {
+      body: `${priorityEmoji} ${taskTitle}\n📁 ${taskCategory}`,
+      icon: '/pwa-icon.svg',
+      badge: '/pwa-icon.svg',
+      tag: `personal-work-${taskTitle}`,
+      requireInteraction: true,
+    });
+
+    setTimeout(() => notification.close(), 14000);
+  } catch (err) {
+    console.warn('Personal Work: Notification failed', err);
+  }
+}
+
+// ─── Alarm Checker ────────────────────────────────────────────────────────────
+
+const alreadyFired = new Set();
+
+export function checkAlarms(tasks, onAlarmFired) {
+  const now = new Date();
+  const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const todayStr = now.toISOString().split('T')[0];
+
+  tasks.forEach((task, index) => {
+    if (task.completed) return;
+    if (!task.alarm_time) return;
+
+    const alarmDate = task.alarm_date || todayStr;
+    const alarmKey = `${index}-${task.task}-${alarmDate}-${task.alarm_time}`;
+
+    if (alreadyFired.has(alarmKey)) return;
+
+    if (alarmDate === todayStr && task.alarm_time === nowStr) {
+      alreadyFired.add(alarmKey);
+      playAlarmSound();
+      showTaskNotification(task.task, task.category || 'Task', task.priority || 'Medium');
+      if (onAlarmFired) onAlarmFired(task, index);
+    }
+  });
+}
+
+export function isAlarmOverdue(task) {
+  if (task.completed || !task.alarm_time) return false;
+  const now = new Date();
+  const today = now.toISOString().split('T')[0];
+  const alarmDate = task.alarm_date || today;
+
+  if (alarmDate < today) return true;
+  if (alarmDate === today) {
+    const [h, m] = task.alarm_time.split(':').map(Number);
+    const alarmMs = h * 60 + m;
+    const nowMs = now.getHours() * 60 + now.getMinutes();
+    return alarmMs < nowMs;
+  }
+  return false;
+}
