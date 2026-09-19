@@ -77,26 +77,34 @@ export default function Header({
       initial={{ opacity: 0, y: -16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: 'easeOut' }}
-      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-slate-200/80 dark:border-slate-800/80 relative z-20"
+      className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-slate-200/80 dark:border-slate-800/80 relative z-20"
     >
-      {/* Brand & Live Date/Time */}
-      <div className="flex items-center gap-3.5 min-w-0">
-        {/* Brand AppLogo (Replaces old tick icon with modern sonic reminder emblem) */}
-        <AppLogo onClick={onOpenSettings} />
+      {/* Brand: Bell Emblem with small "Personal Work" underneath + Live Info */}
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+        {/* Bell Logo with "Personal Work" caption underneath */}
+        <div className="flex flex-col items-center shrink-0">
+          <AppLogo size="sm" onClick={onOpenSettings} />
+          <span className="text-[9px] font-black uppercase tracking-widest bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-400 bg-clip-text text-transparent mt-1 select-none">
+            Personal Work
+          </span>
+        </div>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-              Personal <span className="bg-gradient-to-r from-indigo-600 via-purple-500 to-cyan-400 bg-clip-text text-transparent">Work</span>
-            </h1>
-            
+        {/* Live Greeting, Status Badges, Date & Clock */}
+        <div className="min-w-0 flex-1">
+          {/* Top Row: Greeting + Status Badges */}
+          <div className="flex items-center flex-wrap gap-2">
+            <span className="flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+              <span>{greeting.icon}</span>
+              <span>{greeting.text}</span>
+            </span>
+
             {isOffline ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400" />
-                Offline Ready
+                Offline
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
                 Live Sync
               </span>
@@ -106,26 +114,21 @@ export default function Header({
               <span
                 onClick={onOpenSettings}
                 title={`${streakCount} day habit streak! Tap for settings`}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer shadow-sm hover:scale-105 transition-transform"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer shadow-sm hover:scale-105 transition-transform"
               >
-                <Flame className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+                <Flame className="w-3 h-3 text-amber-500 animate-pulse" />
                 <span>{streakCount}d Streak</span>
               </span>
             )}
           </div>
 
-          {/* Subtitle & Date / Time Bar */}
+          {/* Bottom Row: Interactive Calendar Date Pill + Live Clock */}
           <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-            <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-              <span>{greeting.icon}</span>
-              <span>{greeting.text}</span>
-            </span>
-            <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
             {/* Interactive Calendar Date Picker Trigger */}
             <motion.button
               type="button"
               id="header-calendar-pill"
-              whileHover={{ scale: 1.05 }}
+              whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.95 }}
               onClick={(e) => {
                 e.preventDefault();
@@ -133,7 +136,7 @@ export default function Header({
                 if (onOpenCalendar) onOpenCalendar();
               }}
               title="Click to open calendar, pick a date or view scheduled tasks"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 whitespace-nowrap shadow-sm ${
                 selectedDateFilter
                   ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow-md shadow-indigo-600/30 ring-1 ring-cyan-400/50'
                   : 'bg-indigo-500/10 dark:bg-cyan-500/10 text-indigo-600 dark:text-cyan-400 border-indigo-500/20 dark:border-cyan-500/20 hover:bg-indigo-500/20 hover:border-indigo-500/40'
@@ -143,26 +146,24 @@ export default function Header({
               <span>{displayDatePill}</span>
               <span className="text-[9px] opacity-70">▼</span>
             </motion.button>
+
             {timeStr && (
-              <>
-                <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
-                <span className="flex items-center gap-1 font-mono text-[11px] text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20 dark:border-cyan-500/20 shrink-0 whitespace-nowrap">
-                  <Clock className="w-3 h-3" />
-                  <span>{timeStr}</span>
-                </span>
-              </>
+              <span className="flex items-center gap-1 font-mono text-[11px] text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-2 py-0.5 rounded-lg border border-indigo-500/20 dark:border-cyan-500/20 shrink-0 whitespace-nowrap">
+                <Clock className="w-3 h-3" />
+                <span>{timeStr}</span>
+              </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Action Controls */}
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 self-end sm:self-auto">
+      {/* Action Controls - Cleanly arranged & responsive */}
+      <div className="flex items-center flex-wrap sm:flex-nowrap gap-2 shrink-0 self-start md:self-auto">
         {/* Calendar Quick Open Button */}
         <motion.button
           id="header-calendar-btn"
           type="button"
-          whileHover={{ scale: 1.06 }}
+          whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.92 }}
           onClick={(e) => {
             e.preventDefault();
@@ -170,14 +171,14 @@ export default function Header({
             if (onOpenCalendar) onOpenCalendar();
           }}
           title="Open Calendar, View By Date & Schedule Tasks"
-          className={`flex items-center gap-1.5 p-2.5 sm:px-3 rounded-xl border transition-all cursor-pointer shadow-sm ${
+          className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border transition-all cursor-pointer shadow-sm ${
             selectedDateFilter
               ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
               : 'border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-400 hover:border-indigo-500/50'
           }`}
         >
           <Calendar className="w-4 h-4 text-indigo-500 dark:text-cyan-400" />
-          <span className="hidden lg:inline text-xs font-bold">Calendar</span>
+          <span className="text-xs font-bold">Calendar</span>
         </motion.button>
 
         {/* Sound Test Button */}

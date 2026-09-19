@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Loader2, Sparkles, CornerDownLeft, Tag, Flag, Mic, MicOff, Calendar as CalendarIcon, X } from 'lucide-react';
+import { Plus, Loader2, Sparkles, CornerDownLeft, Tag, Flag, Mic, MicOff, Calendar as CalendarIcon, Clock, Bell, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function TaskInput({ onAddTask, loading }) {
@@ -7,6 +7,7 @@ export default function TaskInput({ onAddTask, loading }) {
   const [priority, setPriority] = useState('Medium');
   const [category, setCategory] = useState('Work');
   const [dueDate, setDueDate] = useState('');
+  const [alarmTime, setAlarmTime] = useState('');
   const [showOptions, setShowOptions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -18,6 +19,28 @@ export default function TaskInput({ onAddTask, loading }) {
     { label: 'Medium', color: 'text-amber-500 bg-amber-500/10 border-amber-500/30' },
     { label: 'Low', color: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/30' },
   ];
+
+  // Quick preset helper for time
+  const setQuickTime = (minutesFromNow, targetHour) => {
+    const now = new Date();
+    if (minutesFromNow !== undefined) {
+      now.setMinutes(now.getMinutes() + minutesFromNow);
+    } else if (targetHour !== undefined) {
+      if (now.getHours() >= targetHour && !dueDate) {
+        const tmrw = new Date();
+        tmrw.setDate(tmrw.getDate() + 1);
+        setDueDate(tmrw.toISOString().split('T')[0]);
+      }
+      now.setHours(targetHour, 0, 0, 0);
+    }
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    setAlarmTime(`${hh}:${mm}`);
+    if (!dueDate) {
+      setDueDate(new Date().toISOString().split('T')[0]);
+    }
+    setShowOptions(true);
+  };
 
   // Speech Recognition (Bol kar likhna)
   const speechSupported = typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window);
@@ -77,6 +100,8 @@ export default function TaskInput({ onAddTask, loading }) {
       return;
     }
 
+    const targetDate = dueDate || (alarmTime ? new Date().toISOString().split('T')[0] : undefined);
+
     setError('');
     setSubmitting(true);
     try {
@@ -84,10 +109,13 @@ export default function TaskInput({ onAddTask, loading }) {
         task: trimmed,
         priority,
         category,
-        due_date: dueDate || undefined,
+        due_date: targetDate,
+        alarm_time: alarmTime || undefined,
+        alarm_date: alarmTime ? targetDate : undefined,
       });
       setTaskText('');
       setDueDate('');
+      setAlarmTime('');
       setShowOptions(false);
     } catch (err) {
       setError(err.message || 'Failed to add task');
@@ -145,6 +173,23 @@ export default function TaskInput({ onAddTask, loading }) {
               }`}
             >
               <CalendarIcon className="w-4 h-4" />
+            </motion.button>
+
+            {/* Time / Alarm Quick Button */}
+            <motion.button
+              type="button"
+              id="input-time-btn"
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setShowOptions((prev) => !prev)}
+              title={alarmTime ? `Alarm time set: ${alarmTime}` : 'Set alarm time for this task'}
+              className={`p-2.5 rounded-xl transition-all cursor-pointer shrink-0 border ${
+                alarmTime
+                  ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow-md shadow-indigo-600/30 ring-1 ring-cyan-400/50'
+                  : 'bg-slate-100 dark:bg-slate-800/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-400 border-slate-200 dark:border-slate-700/80'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
             </motion.button>
 
             {/* Microphone Voice Button (Bol kar likhna) */}
@@ -257,6 +302,63 @@ export default function TaskInput({ onAddTask, loading }) {
                     >
                       <X className="w-3 h-3" />
                       <span>Clear</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* 2. Alarm Time Selector Row */}
+                <div className="flex items-center gap-2 flex-wrap text-xs pt-1.5 border-t border-slate-100 dark:border-slate-800/40">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
+                    <Clock className="w-3 h-3 text-cyan-500" /> Alarm Time:
+                  </span>
+                  <input
+                    type="time"
+                    value={alarmTime}
+                    onChange={(e) => {
+                      setAlarmTime(e.target.value);
+                      if (e.target.value && !dueDate) {
+                        setDueDate(new Date().toISOString().split('T')[0]);
+                      }
+                    }}
+                    className="text-[11px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-cyan-500 font-medium cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setQuickTime(15)}
+                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
+                  >
+                    +15m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickTime(60)}
+                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
+                  >
+                    +1h
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickTime(undefined, 20)}
+                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
+                  >
+                    Tonight 8 PM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickTime(undefined, 9)}
+                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
+                  >
+                    Tomorrow 9 AM
+                  </button>
+                  {alarmTime && (
+                    <button
+                      type="button"
+                      onClick={() => setAlarmTime('')}
+                      title="Clear alarm time"
+                      className="text-[11px] px-2 py-0.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer flex items-center gap-1 font-bold ml-auto sm:ml-0"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>Clear Time</span>
                     </button>
                   )}
                 </div>

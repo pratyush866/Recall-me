@@ -201,7 +201,7 @@ export function checkAlarms(tasks, onAlarmFired) {
     if (task.completed) return;
     if (!task.alarm_time) return;
 
-    const alarmDate = task.alarm_date || todayStr;
+    const alarmDate = task.alarm_date || task.due_date || todayStr;
     const alarmKey = `${index}-${task.task}-${alarmDate}-${task.alarm_time}`;
 
     if (alreadyFired.has(alarmKey)) return;
@@ -219,7 +219,7 @@ export function isAlarmOverdue(task) {
   if (task.completed || !task.alarm_time) return false;
   const now = new Date();
   const today = now.toISOString().split('T')[0];
-  const alarmDate = task.alarm_date || today;
+  const alarmDate = task.alarm_date || task.due_date || today;
 
   if (alarmDate < today) return true;
   if (alarmDate === today) {

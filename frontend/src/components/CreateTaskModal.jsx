@@ -221,7 +221,10 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDue
                   <input
                     type="date"
                     value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
+                    onChange={(e) => {
+                      setDueDate(e.target.value);
+                      setAlarmDate(e.target.value);
+                    }}
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 dark:focus:border-cyan-400 pl-9 pr-3 py-2 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:outline-none transition-all"
                   />
                 </div>
@@ -351,7 +354,12 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDue
                           <input
                             type="time"
                             value={alarmTime}
-                            onChange={(e) => setAlarmTime(e.target.value)}
+                            onChange={(e) => {
+                              setAlarmTime(e.target.value);
+                              if (e.target.value && !alarmDate) {
+                                setAlarmDate(dueDate || new Date().toISOString().split('T')[0]);
+                              }
+                            }}
                             required={hasAlarm}
                             className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
                           />

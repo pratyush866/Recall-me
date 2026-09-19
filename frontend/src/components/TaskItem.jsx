@@ -106,8 +106,9 @@ export default function TaskItem({
     const date = new Date();
     date.setHours(h, m, 0, 0);
     const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    if (alarmDate) {
-      const d = new Date(alarmDate + 'T00:00:00');
+    const targetDate = alarmDate || dueDate;
+    if (targetDate) {
+      const d = new Date(targetDate + 'T00:00:00');
       const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
       return `${dateStr}, ${timeStr}`;
     }
