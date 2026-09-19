@@ -8,6 +8,8 @@ export default function Header({
   onOpenCreateModal,
   onOpenInstallModal,
   onOpenSettings,
+  onOpenCalendar,
+  selectedDateFilter,
   streakCount = 0,
   tasksCount,
   completedCount,
@@ -38,6 +40,21 @@ export default function Header({
       day: 'numeric',
     }).format(new Date());
   }, []);
+
+  const displayDatePill = useMemo(() => {
+    if (!selectedDateFilter) return todayDateStr;
+    try {
+      const [y, m, d] = selectedDateFilter.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return selectedDateFilter;
+    }
+  }, [selectedDateFilter, todayDateStr]);
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -98,20 +115,38 @@ export default function Header({
           </div>
 
           {/* Subtitle & Date / Time Bar */}
-          <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-            <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
+          <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+            <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 shrink-0">
               <span>{greeting.icon}</span>
               <span>{greeting.text}</span>
             </span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-              <Calendar className="w-3 h-3 text-indigo-500" />
-              <span>{todayDateStr}</span>
-            </span>
+            <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
+            {/* Interactive Calendar Date Picker Trigger */}
+            <motion.button
+              type="button"
+              id="header-calendar-pill"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (onOpenCalendar) onOpenCalendar();
+              }}
+              title="Click to open calendar, pick a date or view scheduled tasks"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 whitespace-nowrap ${
+                selectedDateFilter
+                  ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow-md shadow-indigo-600/30 ring-1 ring-cyan-400/50'
+                  : 'bg-indigo-500/10 dark:bg-cyan-500/10 text-indigo-600 dark:text-cyan-400 border-indigo-500/20 dark:border-cyan-500/20 hover:bg-indigo-500/20 hover:border-indigo-500/40'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400" />
+              <span>{displayDatePill}</span>
+              <span className="text-[9px] opacity-70">▼</span>
+            </motion.button>
             {timeStr && (
               <>
-                <span className="text-slate-300 dark:text-slate-700">•</span>
-                <span className="flex items-center gap-1 font-mono text-[11px] text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20 dark:border-cyan-500/20">
+                <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
+                <span className="flex items-center gap-1 font-mono text-[11px] text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20 dark:border-cyan-500/20 shrink-0 whitespace-nowrap">
                   <Clock className="w-3 h-3" />
                   <span>{timeStr}</span>
                 </span>
@@ -123,6 +158,28 @@ export default function Header({
 
       {/* Action Controls */}
       <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 self-end sm:self-auto">
+        {/* Calendar Quick Open Button */}
+        <motion.button
+          id="header-calendar-btn"
+          type="button"
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.92 }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (onOpenCalendar) onOpenCalendar();
+          }}
+          title="Open Calendar, View By Date & Schedule Tasks"
+          className={`flex items-center gap-1.5 p-2.5 sm:px-3 rounded-xl border transition-all cursor-pointer shadow-sm ${
+            selectedDateFilter
+              ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
+              : 'border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-400 hover:border-indigo-500/50'
+          }`}
+        >
+          <Calendar className="w-4 h-4 text-indigo-500 dark:text-cyan-400" />
+          <span className="hidden lg:inline text-xs font-bold">Calendar</span>
+        </motion.button>
+
         {/* Sound Test Button */}
         <motion.button
           type="button"

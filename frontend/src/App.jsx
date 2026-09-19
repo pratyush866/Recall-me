@@ -8,11 +8,12 @@ import CreateTaskModal from './components/CreateTaskModal';
 import EditModal from './components/EditModal';
 import InstallModal from './components/InstallModal';
 import SettingsModal from './components/SettingsModal';
+import CalendarModal from './components/CalendarModal';
 import BottomNav from './components/BottomNav';
 import { getStreak, recordTaskCompletion } from './utils/streakEngine';
 import { saveLocalTasks } from './utils/offlineStorage';
 import * as api from './api';
-import { RefreshCw, CheckCircle2, Bell, X } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   checkAlarms,
@@ -72,6 +73,10 @@ export default function App() {
   // Settings & Streak state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [streakCount, setStreakCount] = useState(() => getStreak().count);
+  // Calendar & Date Filter state
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [selectedDateFilter, setSelectedDateFilter] = useState(null);
+  const [createModalInitialDate, setCreateModalInitialDate] = useState('');
 
   const cursorGlowRef = useRef(null);
   const tasksRef = useRef(tasks);
@@ -234,6 +239,10 @@ export default function App() {
     let result = tasks
       .map((task, originalIndex) => ({ task, originalIndex }))
       .filter(({ task }) => {
+        if (selectedDateFilter) {
+          const taskDate = task.due_date || task.alarm_date;
+          if (taskDate !== selectedDateFilter) return false;
+        }
         if (filter === 'pending' && task.completed) return false;
         if (filter === 'completed' && !task.completed) return false;
         if (filter === 'today' && (!isTaskForToday(task) || task.completed)) return false;
@@ -261,7 +270,7 @@ export default function App() {
     }
 
     return result;
-  }, [tasks, filter, selectedCategory, searchQuery, sortBy]);
+  }, [tasks, filter, selectedCategory, searchQuery, sortBy, selectedDateFilter]);
 
   const counts = useMemo(() => {
     const todayStr = new Date().toISOString().split('T')[0];
@@ -381,9 +390,14 @@ export default function App() {
           {/* Header */}
           <motion.div variants={itemVariants} className="pytask-section pytask-header-section">
             <Header
-              onOpenCreateModal={() => setIsCreateModalOpen(true)}
+              onOpenCreateModal={() => {
+                setCreateModalInitialDate('');
+                setIsCreateModalOpen(true);
+              }}
               onOpenInstallModal={() => setIsInstallModalOpen(true)}
               onOpenSettings={() => setIsSettingsOpen(true)}
+              onOpenCalendar={() => setIsCalendarOpen(true)}
+              selectedDateFilter={selectedDateFilter}
               streakCount={streakCount}
               tasksCount={counts.all}
               completedCount={counts.completed}
@@ -437,6 +451,39 @@ export default function App() {
             </button>
           </motion.div>
 
+          {/* Active Date Filter Banner */}
+          {selectedDateFilter && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex items-center justify-between px-3.5 py-2.5 mb-3 rounded-2xl bg-gradient-to-r from-violet-600/15 via-indigo-600/15 to-cyan-500/15 border border-indigo-500/30 dark:border-cyan-500/30 text-xs shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-indigo-950 dark:text-cyan-200 font-bold">
+                <CalendarIcon className="w-4 h-4 text-indigo-500 dark:text-cyan-400" />
+                <span>
+                  Showing tasks for: <u>{selectedDateFilter}</u> ({filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'})
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCalendarOpen(true)}
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-500 cursor-pointer shadow-sm text-[11px]"
+                >
+                  Change Date
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateFilter(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  title="Clear date filter"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.div>
+          )}
+
           {/* Task List */}
           <motion.div variants={itemVariants}>
             <TaskList
@@ -464,8 +511,12 @@ export default function App() {
       {/* ─── Modals ───────────────────────────────────────────────────────────── */}
       <CreateTaskModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setCreateModalInitialDate('');
+        }}
         onAddTask={handleAddTask}
+        initialDueDate={createModalInitialDate}
       />
 
       <EditModal
@@ -491,6 +542,18 @@ export default function App() {
           loadTasks();
         }}
         onShowToast={showToast}
+      />
+
+      <CalendarModal
+        isOpen={isCalendarOpen}
+        onClose={() => setIsCalendarOpen(false)}
+        tasks={tasks}
+        selectedDateFilter={selectedDateFilter}
+        onSelectDateFilter={(date) => setSelectedDateFilter(date)}
+        onOpenCreateWithDate={(date) => {
+          setCreateModalInitialDate(date);
+          setIsCreateModalOpen(true);
+        }}
       />
 
       {/* Mobile-Friendly Floating Bottom Navigation Dock */}

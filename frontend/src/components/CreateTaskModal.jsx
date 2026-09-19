@@ -16,7 +16,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { playAlarmSound } from '../utils/alarmEngine';
 
-export default function CreateTaskModal({ isOpen, onClose, onAddTask }) {
+export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDueDate = '' }) {
   const [taskText, setTaskText] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('Medium');
@@ -28,6 +28,13 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask }) {
   const [alarmTime, setAlarmTime] = useState('');
   const [alarmDate, setAlarmDate] = useState('');
   const [soundTested, setSoundTested] = useState(false);
+
+  React.useEffect(() => {
+    if (isOpen && initialDueDate) {
+      setDueDate(initialDueDate);
+      setAlarmDate(initialDueDate);
+    }
+  }, [isOpen, initialDueDate]);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
