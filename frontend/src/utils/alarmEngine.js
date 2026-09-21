@@ -5,6 +5,23 @@
  */
 
 import { getLocalDateString } from './dateUtils';
+import {
+  speakAlarmAnnouncement,
+  stopSpeaking,
+  getVoiceAlarmSettings,
+  saveVoiceAlarmSettings,
+  testVoiceAlarm,
+  VOICE_STYLES,
+} from './voiceAlarmEngine';
+
+export {
+  speakAlarmAnnouncement,
+  stopSpeaking,
+  getVoiceAlarmSettings,
+  saveVoiceAlarmSettings,
+  testVoiceAlarm,
+  VOICE_STYLES,
+};
 
 // ─── Tone Definitions ────────────────────────────────────────────────────────
 export const ALARM_TONES = [
@@ -246,6 +263,10 @@ export function checkAlarms(tasks, onAlarmFired) {
       if (cleanAlarmTime === nowStr || nowMinutes === alarmMinutes || (nowMinutes - alarmMinutes === 1)) {
         alreadyFired.add(alarmKey);
         playAlarmSound();
+        // Voice Announcement (TTS) starts after a pleasant 800ms chime delay
+        setTimeout(() => {
+          speakAlarmAnnouncement(task);
+        }, 800);
         showTaskNotification(task.task, task.category || 'Task', task.priority || 'Medium');
         if (onAlarmFired) onAlarmFired(task, index);
       }

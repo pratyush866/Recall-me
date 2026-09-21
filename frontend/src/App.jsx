@@ -13,12 +13,14 @@ import BottomNav from './components/BottomNav';
 import { getStreak, recordTaskCompletion } from './utils/streakEngine';
 import { saveLocalTasks } from './utils/offlineStorage';
 import * as api from './api';
-import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon, Volume2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   checkAlarms,
   requestNotificationPermission,
   playAlarmSound,
+  speakAlarmAnnouncement,
+  stopSpeaking,
 } from './utils/alarmEngine';
 import { getLocalDateString } from './utils/dateUtils';
 import './App.css';
@@ -143,14 +145,20 @@ export default function App() {
     // Don't auto-close alarm toast — user must dismiss it
   }, []);
 
-  const dismissAlarmToast = () => setAlarmToast(null);
+  const dismissAlarmToast = () => {
+    stopSpeaking();
+    setAlarmToast(null);
+  };
 
   // Snooze: play sound again in 5 minutes
   const snoozeAlarm = () => {
+    stopSpeaking();
+    const currentToast = alarmToast;
     setAlarmToast(null);
     setTimeout(() => {
       playAlarmSound();
-      setAlarmToast(alarmToast);
+      speakAlarmAnnouncement(currentToast);
+      setAlarmToast(currentToast);
     }, 5 * 60 * 1000);
     showToast('Snoozed for 5 minutes ⏰', 'info');
   };
@@ -345,16 +353,24 @@ export default function App() {
                     📁 {alarmToast.category || 'Task'} · {alarmToast.priority || 'Medium'} priority
                   </p>
                   {/* Action buttons */}
-                  <div className="flex items-center gap-2 mt-2.5">
+                  <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                    <button
+                      onClick={() => speakAlarmAnnouncement(alarmToast)}
+                      title="बोलकर सुनाएं (Repeat Voice)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
+                    >
+                      <Volume2 className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                      <span>Repeat Voice 🗣️</span>
+                    </button>
                     <button
                       onClick={snoozeAlarm}
                       className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer"
                     >
-                      💤 Snooze 5 min
+                      💤 Snooze 5m
                     </button>
                     <button
                       onClick={dismissAlarmToast}
-                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
                     >
                       Got it ✓
                     </button>

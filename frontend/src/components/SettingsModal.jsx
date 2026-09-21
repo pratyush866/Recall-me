@@ -24,7 +24,13 @@ import {
   setAlarmTone,
   playTonePreview,
   requestNotificationPermission,
+  getVoiceAlarmSettings,
+  saveVoiceAlarmSettings,
+  testVoiceAlarm,
+  stopSpeaking,
+  VOICE_STYLES,
 } from '../utils/alarmEngine';
+import { Sparkles, Mic, User, Radio } from 'lucide-react';
 import { getStreak } from '../utils/streakEngine';
 import {
   getSupabaseConfig,
@@ -81,6 +87,12 @@ export default function SettingsModal({
   const [showKey, setShowKey] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
 
+  // Voice Alarm (TTS) State
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceStyle, setVoiceStyle] = useState('hinglish');
+  const [userName, setUserName] = useState('Pratyush');
+  const [speakingPreview, setSpeakingPreview] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
       try {
@@ -96,11 +108,44 @@ export default function SettingsModal({
         setSupabaseKey(config.key || '');
         setIsSupabaseConnected(config.isConfigured);
         setConfigSource(config.source);
+
+        // Load Voice Alarm settings
+        const voiceCfg = getVoiceAlarmSettings();
+        setVoiceEnabled(voiceCfg.enabled);
+        setVoiceStyle(voiceCfg.style);
+        setUserName(voiceCfg.userName);
       } catch (e) {
         console.error('Settings init error:', e);
       }
     }
   }, [isOpen]);
+
+  const handleToggleVoice = () => {
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    saveVoiceAlarmSettings({ enabled: next, style: voiceStyle, userName });
+    if (onShowToast) onShowToast(next ? 'बोलने वाला अलार्म चालू! 🗣️' : 'Voice alarm turned off 🔇');
+  };
+
+  const handleSelectVoiceStyle = (styleId) => {
+    setVoiceStyle(styleId);
+    saveVoiceAlarmSettings({ enabled: voiceEnabled, style: styleId, userName });
+    setSpeakingPreview(true);
+    testVoiceAlarm(styleId, userName);
+    setTimeout(() => setSpeakingPreview(false), 3800);
+  };
+
+  const handleUserNameChange = (newName) => {
+    setUserName(newName);
+    saveVoiceAlarmSettings({ enabled: voiceEnabled, style: voiceStyle, userName: newName });
+  };
+
+  const handleTestVoice = () => {
+    setSpeakingPreview(true);
+    testVoiceAlarm(voiceStyle, userName);
+    setTimeout(() => setSpeakingPreview(false), 3800);
+    if (onShowToast) onShowToast('आवाज़ प्ले हो रही है... 🔊');
+  };
 
   const handlePreview = (toneId) => {
     setPlayingTone(toneId);
@@ -351,7 +396,122 @@ export default function SettingsModal({
                 </div>
               </div>
 
-              {/* ── 3. Alarm Sound Ringtone Selector ──────────────────────── */}
+              {/* ── 3. TALKING VOICE ALARM (UNIQUE KILLER FEATURE) ──────── */}
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-600/15 via-purple-600/10 to-indigo-600/15 border border-violet-500/35 relative overflow-hidden shadow-lg shadow-violet-500/5">
+                {/* Header with Toggle */}
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-violet-600/30 shrink-0">
+                      <Mic className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                          बोलने वाला अलार्म (Voice Alarm)
+                        </h3>
+                        <span className="text-[10px] bg-violet-500/20 text-violet-600 dark:text-violet-300 px-1.5 py-0.5 rounded-full font-extrabold tracking-wider uppercase">
+                          Unique ✨
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        अलार्म बजने पर फ़ोन खुद बोलकर आपका टास्क याद दिलाएगा
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Toggle Switch */}
+                  <button
+                    type="button"
+                    onClick={handleToggleVoice}
+                    className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
+                      voiceEnabled ? 'bg-violet-600' : 'bg-slate-300 dark:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`block w-4 h-4 rounded-full bg-white transition-transform transform shadow-sm ${
+                        voiceEnabled ? 'translate-x-7' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {voiceEnabled && (
+                  <div className="space-y-3 mt-3 pt-3 border-t border-violet-500/20">
+                    {/* User Name Input */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
+                        <User className="w-3 h-3 text-violet-500" />
+                        <span>आपका नाम (Alarm Calling Name):</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={userName}
+                        onChange={(e) => handleUserNameChange(e.target.value)}
+                        placeholder="e.g. Pratyush"
+                        className="w-full text-xs px-3 py-2 rounded-xl bg-white dark:bg-slate-950/80 border border-violet-500/30 focus:outline-none focus:border-violet-500 text-slate-900 dark:text-white placeholder:text-slate-400 font-semibold"
+                      />
+                    </div>
+
+                    {/* Style Selector */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1">
+                        <Radio className="w-3 h-3 text-violet-500" />
+                        <span>बोलने का अंदाज़ (Voice Tone Style):</span>
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {VOICE_STYLES.map((style) => {
+                          const isSelected = voiceStyle === style.id;
+                          return (
+                            <div
+                              key={style.id}
+                              onClick={() => handleSelectVoiceStyle(style.id)}
+                              className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-violet-600/20 border-violet-500 dark:border-violet-400 shadow-sm'
+                                  : 'bg-white/60 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-violet-500/40'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-0.5">
+                                <span className="font-bold text-xs text-slate-900 dark:text-white">
+                                  {style.name}
+                                </span>
+                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-violet-500/15 text-violet-600 dark:text-violet-300">
+                                  {style.badge}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                                {style.description}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Voice Test Button */}
+                    <div className="flex items-center justify-between pt-1">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                        💡 अलार्म बजने के बाद फ़ोन यही आवाज़ बोलेगा
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleTestVoice}
+                        disabled={speakingPreview}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-md transition-all cursor-pointer disabled:opacity-50 ${
+                          speakingPreview
+                            ? 'bg-emerald-600 animate-pulse'
+                            : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-violet-600/20'
+                        }`}
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>{speakingPreview ? 'Speaking... 🔊' : 'Test Voice ▶️'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* ── 4. Alarm Sound Ringtone Selector ──────────────────────── */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
