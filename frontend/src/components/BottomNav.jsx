@@ -11,7 +11,7 @@ export default function BottomNav({
   pendingCount,
 }) {
   return (
-    <div className="fixed bottom-3 inset-x-3 sm:hidden z-40 pointer-events-none">
+    <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] inset-x-3 sm:hidden z-40 pointer-events-none">
       <div className="max-w-md mx-auto bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl border border-slate-200/90 dark:border-white/10 rounded-2xl p-1.5 shadow-2xl shadow-black/40 flex items-center justify-around pointer-events-auto">
         {/* Tab 1: All Tasks */}
         <button

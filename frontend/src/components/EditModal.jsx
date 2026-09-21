@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { playAlarmSound } from '../utils/alarmEngine';
+import { getLocalDateString, formatFriendlyDate, formatTime12Hour } from '../utils/dateUtils';
 
 export default function EditModal({ isOpen, taskData, onSave, onClose }) {
   const [title, setTitle] = useState('');
@@ -48,25 +49,22 @@ export default function EditModal({ isOpen, taskData, onSave, onClose }) {
     }
   }, [taskData, isOpen]);
 
-  const setQuickAlarm = (minutesFromNow, targetHour) => {
+  const setQuickAlarm = (minutesFromNow, targetHour, forceTomorrow = false) => {
     setAlarmEnabled(true);
     const now = new Date();
     if (minutesFromNow !== undefined) {
       now.setMinutes(now.getMinutes() + minutesFromNow);
     } else if (targetHour !== undefined) {
-      if (now.getHours() >= targetHour) {
+      if (forceTomorrow || now.getHours() >= targetHour) {
         now.setDate(now.getDate() + 1);
       }
       now.setHours(targetHour, 0, 0, 0);
     }
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    const yyyy = now.getFullYear();
-    const mo = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
 
     setAlarmTime(`${hh}:${mm}`);
-    setAlarmDate(`${yyyy}-${mo}-${dd}`);
+    setAlarmDate(getLocalDateString(now));
   };
 
   const handleTestSound = () => {
@@ -318,7 +316,7 @@ export default function EditModal({ isOpen, taskData, onSave, onClose }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setQuickAlarm(undefined, 9)}
+                        onClick={() => setQuickAlarm(undefined, 9, true)}
                         className="text-[11px] px-2.5 py-1 rounded-lg font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-slate-700 dark:text-slate-300 cursor-pointer"
                       >
                         Tomorrow 9 AM
@@ -351,12 +349,25 @@ export default function EditModal({ isOpen, taskData, onSave, onClose }) {
                           <input
                             type="date"
                             value={alarmDate}
-                            onChange={(e) => setAlarmDate(e.target.value)}
+                            onChange={(e) => {
+                              setAlarmDate(e.target.value);
+                              setDueDate(e.target.value);
+                            }}
                             className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 pl-8 pr-2 py-1.5 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
                           />
                         </div>
                       </div>
                     </div>
+
+                    {/* Live Confirmation Preview in Modal */}
+                    {(alarmDate || alarmTime) && (
+                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-white/70 dark:bg-slate-900/70 px-3 py-1.5 rounded-xl border border-indigo-500/20 dark:border-cyan-500/20 flex items-center gap-2">
+                        <Bell className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400 shrink-0 animate-bounce" />
+                        <span>
+                          🔔 <strong>अलार्म तय:</strong> {alarmDate ? formatFriendlyDate(alarmDate) : 'Today'} {alarmTime ? `को ठीक ${formatTime12Hour(alarmTime)} पर घंटी बजेगी!` : '(तारीख तय है)'}
+                        </span>
+                      </div>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

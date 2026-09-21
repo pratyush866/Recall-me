@@ -13,6 +13,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getLocalDateString } from '../utils/dateUtils';
 
 export default function CalendarModal({
   isOpen,
@@ -26,10 +27,10 @@ export default function CalendarModal({
   const [viewDate, setViewDate] = useState(() => new Date());
   // Selected date in calendar (YYYY-MM-DD)
   const [selectedDate, setSelectedDate] = useState(() => {
-    return selectedDateFilter || new Date().toISOString().split('T')[0];
+    return selectedDateFilter || getLocalDateString();
   });
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => getLocalDateString(), []);
 
   // Compute tasks mapping by date
   const tasksByDate = useMemo(() => {
@@ -62,7 +63,7 @@ export default function CalendarModal({
     for (let i = startingDayOfWeek - 1; i >= 0; i--) {
       const dayNum = prevMonthLastDay - i;
       const d = new Date(year, month - 1, dayNum);
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = getLocalDateString(d);
       days.push({
         date: d,
         dateStr,
@@ -88,7 +89,7 @@ export default function CalendarModal({
     if (remaining < 7) {
       for (let i = 1; i <= remaining; i++) {
         const d = new Date(year, month + 1, i);
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = getLocalDateString(d);
         days.push({
           date: d,
           dateStr,

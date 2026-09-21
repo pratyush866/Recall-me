@@ -21,6 +21,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { triggerTaskConfetti } from '../utils/confetti';
 import { isAlarmOverdue, playAlarmSound } from '../utils/alarmEngine';
+import { formatFriendlyDate } from '../utils/dateUtils';
 
 export default function TaskItem({
   task,
@@ -37,7 +38,7 @@ export default function TaskItem({
     if (task.completed) return;
     setIsCompleting(true);
     try {
-      await onToggleComplete(originalIndex);
+      await onToggleComplete(task.id ?? originalIndex, task);
       triggerTaskConfetti();
     } finally {
       setIsCompleting(false);
@@ -47,7 +48,7 @@ export default function TaskItem({
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      await onDelete(originalIndex);
+      await onDelete(task.id ?? originalIndex, task);
     } finally {
       setIsDeleting(false);
     }
@@ -108,9 +109,8 @@ export default function TaskItem({
     const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const targetDate = alarmDate || dueDate;
     if (targetDate) {
-      const d = new Date(targetDate + 'T00:00:00');
-      const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-      return `${dateStr}, ${timeStr}`;
+      const friendlyDate = formatFriendlyDate(targetDate);
+      return `${friendlyDate}, ${timeStr}`;
     }
     return `Today, ${timeStr}`;
   };
@@ -257,7 +257,7 @@ export default function TaskItem({
             type="button"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
-            onClick={() => onOpenEdit(originalIndex, task)}
+            onClick={() => onOpenEdit(task.id ?? originalIndex, task)}
             title="Edit Task & Alarm"
             className="p-2 rounded-xl text-slate-400 hover:text-indigo-600 dark:hover:text-cyan-400 hover:bg-indigo-50 dark:hover:bg-slate-800/80 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-all cursor-pointer"
           >

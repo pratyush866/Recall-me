@@ -3,17 +3,17 @@
  * Tracks consecutive daily goal completions to keep user motivated!
  */
 
+import { getLocalDateString, getYesterdayDateString } from './dateUtils';
+
 const STREAK_COUNT_KEY = 'personal_work_streak_count';
 const LAST_DATE_KEY = 'personal_work_last_streak_date';
 
 function getTodayDateStr() {
-  return new Date().toISOString().split('T')[0];
+  return getLocalDateString();
 }
 
 function getYesterdayDateStr() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().split('T')[0];
+  return getYesterdayDateString();
 }
 
 export function getStreak() {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Sun, Moon, Sparkles, Bell, Volume2, Calendar, Clock, Smartphone, Settings, Flame } from 'lucide-react';
+import { Plus, Sun, Moon, Sparkles, Bell, Volume2, Calendar, Clock, Smartphone, Settings, Flame, Cloud } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { playAlarmSound } from '../utils/alarmEngine';
 import AppLogo from './AppLogo';
@@ -15,9 +15,17 @@ export default function Header({
   completedCount,
   darkMode,
   onToggleTheme,
-  isOffline
+  isOffline,
+  connectionMode = 'offline'
 }) {
   const [timeStr, setTimeStr] = useState('');
+  const [currentDateStr, setCurrentDateStr] = useState(() => {
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    }).format(new Date());
+  });
   const [soundTested, setSoundTested] = useState(false);
 
   // Live ticking clock
@@ -27,22 +35,21 @@ export default function Header({
       setTimeStr(
         now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       );
+      setCurrentDateStr(
+        new Intl.DateTimeFormat('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        }).format(now)
+      );
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const todayDateStr = useMemo(() => {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date());
-  }, []);
-
   const displayDatePill = useMemo(() => {
-    if (!selectedDateFilter) return todayDateStr;
+    if (!selectedDateFilter) return currentDateStr;
     try {
       const [y, m, d] = selectedDateFilter.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
@@ -54,7 +61,7 @@ export default function Header({
     } catch {
       return selectedDateFilter;
     }
-  }, [selectedDateFilter, todayDateStr]);
+  }, [selectedDateFilter, currentDateStr]);
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -62,7 +69,7 @@ export default function Header({
     if (hour < 17) return { text: 'Good afternoon', icon: '⚡' };
     if (hour < 21) return { text: 'Good evening', icon: '🌆' };
     return { text: 'Night focus', icon: '🌙' };
-  }, []);
+  }, [timeStr]);
 
   const pendingCount = Math.max(0, tasksCount - completedCount);
 
@@ -79,9 +86,9 @@ export default function Header({
       transition={{ duration: 0.4, ease: 'easeOut' }}
       className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-slate-200/80 dark:border-slate-800/80 relative z-20"
     >
-      {/* Brand: Bell Emblem with small "Personal Work" underneath + Live Info */}
+      {/* Brand & Live Date / Time Bar */}
       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-        {/* Bell Logo with "Personal Work" caption underneath */}
+        {/* Bell Logo with small "Personal Work" caption underneath */}
         <div className="flex flex-col items-center shrink-0">
           <AppLogo size="sm" onClick={onOpenSettings} />
           <span className="text-[9px] font-black uppercase tracking-widest bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-400 bg-clip-text text-transparent mt-1 select-none">
@@ -89,98 +96,80 @@ export default function Header({
           </span>
         </div>
 
-        {/* Live Greeting, Status Badges, Date & Clock */}
-        <div className="min-w-0 flex-1">
-          {/* Top Row: Greeting + Status Badges */}
-          <div className="flex items-center flex-wrap gap-2">
-            <span className="flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-              <span>{greeting.icon}</span>
-              <span>{greeting.text}</span>
+        {/* Date and Time Side-by-Side with Live Sync & Streak */}
+        <div className="flex items-center flex-wrap gap-2 text-xs">
+          {/* Interactive Calendar Date Picker Trigger */}
+          <motion.button
+            type="button"
+            id="header-calendar-pill"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (onOpenCalendar) onOpenCalendar();
+            }}
+            title="Click to open calendar, pick a date or view scheduled tasks"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 whitespace-nowrap shadow-sm ${
+              selectedDateFilter
+                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow-md shadow-indigo-600/30 ring-1 ring-cyan-400/50'
+                : 'bg-indigo-500/10 dark:bg-cyan-500/10 text-indigo-600 dark:text-cyan-400 border-indigo-500/20 dark:border-cyan-500/20 hover:bg-indigo-500/20 hover:border-indigo-500/40'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400" />
+            <span>{displayDatePill}</span>
+            <span className="text-[9px] opacity-70">▼</span>
+          </motion.button>
+
+          {/* Time right next to Date */}
+          {timeStr && (
+            <span className="flex items-center gap-1 font-mono text-xs text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-3 py-1.5 rounded-xl border border-indigo-500/20 dark:border-cyan-500/20 shrink-0 whitespace-nowrap shadow-sm">
+              <Clock className="w-3.5 h-3.5" />
+              <span>{timeStr}</span>
             </span>
+          )}
 
-            {isOffline ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400" />
-                Offline
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
-                Live Sync
-              </span>
-            )}
-
-            {streakCount > 0 && (
-              <span
-                onClick={onOpenSettings}
-                title={`${streakCount} day habit streak! Tap for settings`}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer shadow-sm hover:scale-105 transition-transform"
-              >
-                <Flame className="w-3 h-3 text-amber-500 animate-pulse" />
-                <span>{streakCount}d Streak</span>
-              </span>
-            )}
-          </div>
-
-          {/* Bottom Row: Interactive Calendar Date Pill + Live Clock */}
-          <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-            {/* Interactive Calendar Date Picker Trigger */}
-            <motion.button
-              type="button"
-              id="header-calendar-pill"
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (onOpenCalendar) onOpenCalendar();
-              }}
-              title="Click to open calendar, pick a date or view scheduled tasks"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 whitespace-nowrap shadow-sm ${
-                selectedDateFilter
-                  ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow-md shadow-indigo-600/30 ring-1 ring-cyan-400/50'
-                  : 'bg-indigo-500/10 dark:bg-cyan-500/10 text-indigo-600 dark:text-cyan-400 border-indigo-500/20 dark:border-cyan-500/20 hover:bg-indigo-500/20 hover:border-indigo-500/40'
-              }`}
+          {/* Status Badges */}
+          {connectionMode === 'supabase' ? (
+            <span
+              onClick={onOpenSettings}
+              title="Connected to Supabase Cloud Database! (Tap to manage)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm cursor-pointer hover:scale-105 transition-transform shrink-0"
             >
-              <Calendar className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400" />
-              <span>{displayDatePill}</span>
-              <span className="text-[9px] opacity-70">▼</span>
-            </motion.button>
+              <Cloud className="w-3 h-3 text-emerald-500" />
+              <span>Supabase Cloud 🟢</span>
+            </span>
+          ) : connectionMode === 'server' ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 shadow-sm shadow-cyan-500/10 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-ping" />
+              <span>Flask Sync</span>
+            </span>
+          ) : (
+            <span
+              onClick={onOpenSettings}
+              title="Running in local device storage. Tap to connect Supabase!"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer shrink-0 hover:scale-105 transition-transform"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              <span>Local Mode</span>
+            </span>
+          )}
 
-            {timeStr && (
-              <span className="flex items-center gap-1 font-mono text-[11px] text-indigo-600 dark:text-cyan-400 font-bold bg-indigo-500/10 dark:bg-cyan-500/10 px-2 py-0.5 rounded-lg border border-indigo-500/20 dark:border-cyan-500/20 shrink-0 whitespace-nowrap">
-                <Clock className="w-3 h-3" />
-                <span>{timeStr}</span>
-              </span>
-            )}
-          </div>
+          {streakCount > 0 && (
+            <span
+              onClick={onOpenSettings}
+              title={`${streakCount} day habit streak! Tap for settings`}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer shadow-sm hover:scale-105 transition-transform shrink-0"
+            >
+              <Flame className="w-3 h-3 text-amber-500 animate-pulse" />
+              <span>{streakCount}d</span>
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Action Controls - Cleanly arranged & responsive */}
+      {/* Action Controls */}
       <div className="flex items-center flex-wrap sm:flex-nowrap gap-2 shrink-0 self-start md:self-auto">
-        {/* Calendar Quick Open Button */}
-        <motion.button
-          id="header-calendar-btn"
-          type="button"
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.92 }}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (onOpenCalendar) onOpenCalendar();
-          }}
-          title="Open Calendar, View By Date & Schedule Tasks"
-          className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border transition-all cursor-pointer shadow-sm ${
-            selectedDateFilter
-              ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
-              : 'border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-400 hover:border-indigo-500/50'
-          }`}
-        >
-          <Calendar className="w-4 h-4 text-indigo-500 dark:text-cyan-400" />
-          <span className="text-xs font-bold">Calendar</span>
-        </motion.button>
-
         {/* Sound Test Button */}
         <motion.button
           type="button"

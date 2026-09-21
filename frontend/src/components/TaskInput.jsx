@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Loader2, Sparkles, CornerDownLeft, Tag, Flag, Mic, MicOff, Calendar as CalendarIcon, Clock, Bell, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getLocalDateString, getTomorrowDateString, formatFriendlyDate, formatTime12Hour } from '../utils/dateUtils';
 
 export default function TaskInput({ onAddTask, loading }) {
   const [taskText, setTaskText] = useState('');
@@ -21,24 +22,22 @@ export default function TaskInput({ onAddTask, loading }) {
   ];
 
   // Quick preset helper for time
-  const setQuickTime = (minutesFromNow, targetHour) => {
+  const setQuickTime = (minutesFromNow, targetHour, forceTomorrow = false) => {
     const now = new Date();
     if (minutesFromNow !== undefined) {
       now.setMinutes(now.getMinutes() + minutesFromNow);
+      setDueDate(getLocalDateString(now));
     } else if (targetHour !== undefined) {
-      if (now.getHours() >= targetHour && !dueDate) {
-        const tmrw = new Date();
-        tmrw.setDate(tmrw.getDate() + 1);
-        setDueDate(tmrw.toISOString().split('T')[0]);
+      if (forceTomorrow || now.getHours() >= targetHour) {
+        setDueDate(getTomorrowDateString());
+      } else {
+        setDueDate(getLocalDateString());
       }
       now.setHours(targetHour, 0, 0, 0);
     }
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     setAlarmTime(`${hh}:${mm}`);
-    if (!dueDate) {
-      setDueDate(new Date().toISOString().split('T')[0]);
-    }
     setShowOptions(true);
   };
 
@@ -100,7 +99,7 @@ export default function TaskInput({ onAddTask, loading }) {
       return;
     }
 
-    const targetDate = dueDate || (alarmTime ? new Date().toISOString().split('T')[0] : undefined);
+    const targetDate = dueDate || (alarmTime ? getLocalDateString() : undefined);
 
     setError('');
     setSubmitting(true);
@@ -242,6 +241,32 @@ export default function TaskInput({ onAddTask, loading }) {
             </motion.button>
           </div>
 
+          {/* Active Alarm & Date indicator pill */}
+          {(alarmTime || dueDate) && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex items-center gap-2 mt-2 px-3 py-1.5 bg-gradient-to-r from-violet-500/15 via-indigo-500/15 to-cyan-500/15 border border-indigo-500/30 dark:border-cyan-500/30 rounded-xl text-xs font-bold text-indigo-700 dark:text-cyan-300 shadow-sm"
+            >
+              <Bell className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400 animate-bounce shrink-0" />
+              <span>
+                ⏰ अलार्म तय: {dueDate ? formatFriendlyDate(dueDate) : 'Today'} {alarmTime ? `को ${formatTime12Hour(alarmTime)} बजे` : ''} (घंटी बजेगी)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAlarmTime('');
+                  setDueDate('');
+                }}
+                className="ml-auto p-1 hover:bg-rose-500/20 text-rose-500 rounded-md transition-colors cursor-pointer flex items-center gap-0.5 text-[11px]"
+                title="अलार्म हटाएं"
+              >
+                <X className="w-3 h-3" />
+                <span className="hidden sm:inline">हटाएं</span>
+              </button>
+            </motion.div>
+          )}
+
           {/* Expandable Inline Options (Date, Category & Priority) */}
           <AnimatePresence>
             {showOptions && (
@@ -250,116 +275,136 @@ export default function TaskInput({ onAddTask, loading }) {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ duration: 0.2 }}
-                className="overflow-hidden pt-2.5 mt-2 border-t border-slate-200/60 dark:border-slate-800/80 space-y-2 px-1"
+                className="overflow-hidden pt-2.5 mt-2 border-t border-slate-200/60 dark:border-slate-800/80 space-y-2.5 px-1"
               >
-                {/* 1. Date Selector Row */}
-                <div className="flex items-center gap-2 flex-wrap text-xs">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
-                    <CalendarIcon className="w-3 h-3 text-indigo-500" /> Target Date:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setDueDate(new Date().toISOString().split('T')[0])}
-                    className={`text-[11px] px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer ${
-                      dueDate === new Date().toISOString().split('T')[0]
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const tmrw = new Date();
-                      tmrw.setDate(tmrw.getDate() + 1);
-                      setDueDate(tmrw.toISOString().split('T')[0]);
-                    }}
-                    className={`text-[11px] px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer ${
-                      (() => {
-                        const tmrw = new Date();
-                        tmrw.setDate(tmrw.getDate() + 1);
-                        return dueDate === tmrw.toISOString().split('T')[0];
-                      })()
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    Tomorrow
-                  </button>
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="text-[11px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 font-medium cursor-pointer"
-                  />
-                  {dueDate && (
-                    <button
-                      type="button"
-                      onClick={() => setDueDate('')}
-                      title="Clear date"
-                      className="text-[11px] px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer flex items-center gap-1 font-bold"
-                    >
-                      <X className="w-3 h-3" />
-                      <span>Clear</span>
-                    </button>
-                  )}
-                </div>
+                {/* Unified Date & Time Scheduler Box */}
+                <div className="rounded-2xl border border-indigo-500/30 dark:border-cyan-500/30 bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-cyan-500/10 p-3 sm:p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-lg bg-indigo-600 dark:bg-cyan-500 text-white flex items-center justify-center text-xs font-bold shadow-sm">
+                        <Clock className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-xs font-extrabold text-slate-800 dark:text-white">
+                        📅 तारीख (Date) और ⏰ समय (Exact Time) चुनें
+                      </span>
+                    </div>
+                    {(dueDate || alarmTime) && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                        ✓ अलार्म ऑन है
+                      </span>
+                    )}
+                  </div>
 
-                {/* 2. Alarm Time Selector Row */}
-                <div className="flex items-center gap-2 flex-wrap text-xs pt-1.5 border-t border-slate-100 dark:border-slate-800/40">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
-                    <Clock className="w-3 h-3 text-cyan-500" /> Alarm Time:
-                  </span>
-                  <input
-                    type="time"
-                    value={alarmTime}
-                    onChange={(e) => {
-                      setAlarmTime(e.target.value);
-                      if (e.target.value && !dueDate) {
-                        setDueDate(new Date().toISOString().split('T')[0]);
-                      }
-                    }}
-                    className="text-[11px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-cyan-500 font-medium cursor-pointer"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setQuickTime(15)}
-                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
-                  >
-                    +15m
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQuickTime(60)}
-                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
-                  >
-                    +1h
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQuickTime(undefined, 20)}
-                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
-                  >
-                    Tonight 8 PM
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQuickTime(undefined, 9)}
-                    className="text-[11px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
-                  >
-                    Tomorrow 9 AM
-                  </button>
-                  {alarmTime && (
+                  {/* 1. Date Row */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1 shrink-0">
+                      <CalendarIcon className="w-3.5 h-3.5 text-indigo-500" /> तारीख (Date):
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setAlarmTime('')}
-                      title="Clear alarm time"
-                      className="text-[11px] px-2 py-0.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer flex items-center gap-1 font-bold ml-auto sm:ml-0"
+                      onClick={() => setDueDate(getLocalDateString())}
+                      className={`text-[11px] px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer ${
+                        dueDate === getLocalDateString()
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
                     >
-                      <X className="w-3 h-3" />
-                      <span>Clear Time</span>
+                      आज (Today)
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setDueDate(getTomorrowDateString())}
+                      className={`text-[11px] px-2.5 py-1 rounded-lg font-bold border transition-all cursor-pointer ${
+                        dueDate === getTomorrowDateString()
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      कल (Tomorrow)
+                    </button>
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="text-xs px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-bold focus:outline-none focus:border-indigo-500 cursor-pointer shadow-xs"
+                    />
+                    {dueDate && (
+                      <button
+                        type="button"
+                        onClick={() => setDueDate('')}
+                        title="Clear date"
+                        className="text-[11px] px-2 py-0.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer font-bold"
+                      >
+                        ✕ Clear Date
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 2. Exact Alarm Time Row */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1 shrink-0">
+                      <Clock className="w-3.5 h-3.5 text-cyan-500" /> अलार्म टाइम (Time):
+                    </span>
+                    <input
+                      type="time"
+                      value={alarmTime}
+                      onChange={(e) => {
+                        setAlarmTime(e.target.value);
+                        if (e.target.value && !dueDate) {
+                          setDueDate(getLocalDateString());
+                        }
+                      }}
+                      className="text-xs px-3 py-1 rounded-lg border border-indigo-500/50 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-extrabold focus:outline-none focus:ring-2 focus:ring-cyan-400/50 cursor-pointer shadow-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setQuickTime(15)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+                    >
+                      +15m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickTime(60)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+                    >
+                      +1h
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickTime(undefined, 20)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+                    >
+                      आज रात 8 बजे
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickTime(undefined, 9, true)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+                    >
+                      कल सुबह 9 बजे
+                    </button>
+                    {alarmTime && (
+                      <button
+                        type="button"
+                        onClick={() => setAlarmTime('')}
+                        title="Clear alarm time"
+                        className="text-[11px] px-2 py-0.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer flex items-center gap-1 font-bold ml-auto sm:ml-0"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>Clear Time</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 3. Live Confirmation Preview */}
+                  {(dueDate || alarmTime) && (
+                    <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-white/70 dark:bg-slate-900/70 px-3 py-1.5 rounded-xl border border-indigo-500/20 dark:border-cyan-500/20 flex items-center gap-2">
+                      <Bell className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400 shrink-0 animate-bounce" />
+                      <span>
+                        🔔 <strong>अलार्म तय:</strong> {dueDate ? formatFriendlyDate(dueDate) : 'Today'} {alarmTime ? `को ठीक ${formatTime12Hour(alarmTime)} पर घंटी बजेगी!` : '(तारीख तय है)'}
+                      </span>
+                    </div>
                   )}
                 </div>
 

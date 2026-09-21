@@ -20,6 +20,7 @@ import {
   requestNotificationPermission,
   playAlarmSound,
 } from './utils/alarmEngine';
+import { getLocalDateString } from './utils/dateUtils';
 import './App.css';
 
 const containerVariants = {
@@ -54,6 +55,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [connectionMode, setConnectionMode] = useState(() => api.getConnectionMode());
   const [filter, setFilter] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -160,10 +162,11 @@ export default function App() {
       setError(null);
       const data = await api.fetchTasks();
       setTasks(data || []);
-      if (isManualRefresh) showToast('Tasks refreshed', 'info');
+      setConnectionMode(api.getConnectionMode());
+      if (isManualRefresh) showToast('Tasks synced', 'info');
     } catch (err) {
       console.error(err);
-      setError(err.message || 'Could not connect to Flask backend.');
+      setError(err.message || 'Could not connect to database.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -171,6 +174,16 @@ export default function App() {
   };
 
   useEffect(() => { loadTasks(); }, []);
+
+  // ─── Supabase Realtime Subscription (syncs phone and laptop live!) ─────────
+  useEffect(() => {
+    const unsubscribe = api.subscribeToRealtimeTasks(() => {
+      loadTasks();
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, []);
 
   // ─── Request Notification Permission on load ──────────────────────────────
   useEffect(() => {
@@ -186,7 +199,7 @@ export default function App() {
     };
     // Fire once immediately in case app opened right on the alarm minute
     tick();
-    const intervalId = setInterval(tick, 30 * 1000); // every 30 seconds
+    const intervalId = setInterval(tick, 5 * 1000); // every 5 seconds for instant trigger
     return () => clearInterval(intervalId);
   }, [showAlarmToast]);
 
@@ -197,28 +210,28 @@ export default function App() {
     showToast('Task added! ✨');
   };
 
-  const handleToggleComplete = async (index) => {
-    await api.completeTask(index);
+  const handleToggleComplete = async (identifier, taskObj) => {
+    await api.completeTask(identifier, taskObj);
     const newStreak = recordTaskCompletion();
     setStreakCount(newStreak);
     await loadTasks();
     showToast('Task completed! 🎉');
   };
 
-  const handleOpenEdit = (index, taskData) => {
-    setEditModal({ isOpen: true, index, taskData });
+  const handleOpenEdit = (identifier, taskData) => {
+    setEditModal({ isOpen: true, index: identifier, taskData });
   };
 
   const handleSaveEdit = async (updatedTaskPayload) => {
     if (editModal.index !== null) {
-      await api.editTask(editModal.index, updatedTaskPayload);
+      await api.editTask(editModal.index, updatedTaskPayload, editModal.taskData);
       await loadTasks();
       showToast('Task updated! ✏️');
     }
   };
 
-  const handleDeleteTask = async (index) => {
-    await api.deleteTask(index);
+  const handleDeleteTask = async (identifier, taskObj) => {
+    await api.deleteTask(identifier, taskObj);
     await loadTasks();
     showToast('Task removed', 'info');
   };
@@ -227,7 +240,7 @@ export default function App() {
   const filteredTasks = useMemo(() => {
     const priorityWeight = { High: 3, Medium: 2, Low: 1 };
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
 
     const isTaskForToday = (t) => {
       if (t.alarm_date && t.alarm_date === todayStr) return true;
@@ -273,7 +286,7 @@ export default function App() {
   }, [tasks, filter, selectedCategory, searchQuery, sortBy, selectedDateFilter]);
 
   const counts = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
     const isToday = (t) => {
       if (t.alarm_date && t.alarm_date === todayStr) return true;
       if (t.due_date && t.due_date === todayStr) return true;
@@ -404,6 +417,7 @@ export default function App() {
               darkMode={darkMode}
               onToggleTheme={toggleTheme}
               isOffline={api.isOffline()}
+              connectionMode={connectionMode}
             />
           </motion.div>
 
@@ -538,6 +552,10 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         tasks={tasks}
         onShowToast={showToast}
+        onConfigChanged={() => {
+          loadTasks(true);
+          setConnectionMode(api.getConnectionMode());
+        }}
       />
 
       <CalendarModal

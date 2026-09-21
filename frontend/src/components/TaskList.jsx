@@ -38,7 +38,7 @@ export default function TaskList({
       >
         <AlertCircle className="w-10 h-10 text-rose-500 dark:text-rose-400 mx-auto mb-2" />
         <p className="text-sm font-bold text-rose-700 dark:text-rose-300 mb-1">{error}</p>
-        <p className="text-xs text-rose-600/80 dark:text-rose-400/80">Make sure your Python Flask backend is running on port 5000.</p>
+        <p className="text-xs text-rose-600/80 dark:text-rose-400/80">Check your Supabase cloud credentials in Settings or your local backend.</p>
       </motion.div>
     );
   }
@@ -80,7 +80,7 @@ export default function TaskList({
           <AnimatePresence mode="popLayout">
             {filteredTasks.map(({ task, originalIndex }) => (
               <TaskItem
-                key={originalIndex}
+                key={task.id ?? originalIndex}
                 task={task}
                 originalIndex={originalIndex}
                 onToggleComplete={onToggleComplete}
@@ -119,7 +119,7 @@ export default function TaskList({
       <AnimatePresence mode="popLayout">
         {filteredTasks.map(({ task, originalIndex }) => (
           <TaskItem
-            key={originalIndex}
+            key={task.id ?? originalIndex}
             task={task}
             originalIndex={originalIndex}
             onToggleComplete={onToggleComplete}
