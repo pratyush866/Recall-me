@@ -9,6 +9,7 @@ export default function TaskList({
   onToggleComplete,
   onOpenEdit,
   onDelete,
+  onStartFocus,
   onOpenCreateModal,
   loading,
   error,
@@ -125,6 +126,7 @@ export default function TaskList({
             onToggleComplete={onToggleComplete}
             onOpenEdit={onOpenEdit}
             onDelete={onDelete}
+            onStartFocus={onStartFocus}
           />
         ))}
       </AnimatePresence>

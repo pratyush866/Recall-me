@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Sun, Moon, Sparkles, Bell, Volume2, Calendar, Clock, Smartphone, Settings, Flame, Cloud } from 'lucide-react';
+import { Plus, Sun, Moon, Sparkles, Bell, Volume2, Calendar, Clock, Smartphone, Settings, Flame, Cloud, Target } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { playAlarmSound } from '../utils/alarmEngine';
 import AppLogo from './AppLogo';
@@ -9,6 +9,7 @@ export default function Header({
   onOpenInstallModal,
   onOpenSettings,
   onOpenCalendar,
+  onOpenFocus,
   selectedDateFilter,
   streakCount = 0,
   tasksCount,
@@ -186,6 +187,21 @@ export default function Header({
           <Volume2 className={`w-4 h-4 ${soundTested ? 'text-emerald-500 animate-bounce' : 'text-indigo-500'}`} />
           <span className="hidden md:inline">{soundTested ? 'Playing!' : 'Test Sound'}</span>
         </motion.button>
+
+        {/* Deep Focus Button */}
+        {onOpenFocus && (
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.92 }}
+            onClick={onOpenFocus}
+            title="Start Deep Focus Mode (Pomodoro + Lofi Beats)"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-violet-500/30 bg-gradient-to-r from-violet-600/15 to-indigo-600/15 text-violet-600 dark:text-violet-300 hover:bg-violet-600/25 transition-all cursor-pointer shadow-sm"
+          >
+            <Target className="w-4 h-4 text-violet-500 animate-pulse" />
+            <span className="hidden sm:inline">Focus 🎯</span>
+          </motion.button>
+        )}
 
         {/* Install on Phone / PC Button */}
         <motion.button

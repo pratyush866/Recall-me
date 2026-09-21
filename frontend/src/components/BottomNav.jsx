@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Sparkles, Clock, Settings, Plus } from 'lucide-react';
+import { Layers, Sparkles, Clock, Settings, Plus, Target } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function BottomNav({
@@ -7,6 +7,7 @@ export default function BottomNav({
   onFilterChange,
   onOpenCreateModal,
   onOpenSettings,
+  onOpenFocus,
   todayCount,
   pendingCount,
 }) {
@@ -97,7 +98,20 @@ export default function BottomNav({
           )}
         </button>
 
-        {/* Tab 4: Settings */}
+        {/* Tab 4: Deep Focus */}
+        {onOpenFocus && (
+          <button
+            type="button"
+            onClick={onOpenFocus}
+            title="Deep Focus Mode"
+            className="flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-violet-500 hover:text-violet-600 dark:hover:text-violet-400 transition-all cursor-pointer"
+          >
+            <Target className="w-5 h-5 mb-0.5 animate-pulse" />
+            <span className="text-[10px] font-bold">Focus</span>
+          </button>
+        )}
+
+        {/* Tab 5: Settings */}
         <button
           type="button"
           onClick={onOpenSettings}

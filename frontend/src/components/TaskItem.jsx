@@ -16,7 +16,8 @@ import {
   Rocket,
   HeartPulse,
   DollarSign,
-  Tag
+  Tag,
+  Target,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { triggerTaskConfetti } from '../utils/confetti';
@@ -25,10 +26,11 @@ import { formatFriendlyDate } from '../utils/dateUtils';
 
 export default function TaskItem({
   task,
-  originalIndex,
   onToggleComplete,
   onOpenEdit,
   onDelete,
+  onStartFocus,
+  originalIndex,
 }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -252,6 +254,20 @@ export default function TaskItem({
 
         {/* Right Section: Action Buttons */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* Quick Focus Button */}
+          {!task.completed && onStartFocus && (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={() => onStartFocus(task)}
+              title="Start Deep Focus (Pomodoro + Lofi Beats)"
+              className="p-2 rounded-xl text-amber-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-transparent hover:border-amber-500/30 transition-all cursor-pointer"
+            >
+              <Target className="w-4 h-4" />
+            </motion.button>
+          )}
+
           {/* Edit Button */}
           <motion.button
             type="button"

@@ -10,10 +10,11 @@ import InstallModal from './components/InstallModal';
 import SettingsModal from './components/SettingsModal';
 import CalendarModal from './components/CalendarModal';
 import BottomNav from './components/BottomNav';
+import FocusModal from './components/FocusModal';
 import { getStreak, recordTaskCompletion } from './utils/streakEngine';
 import { saveLocalTasks } from './utils/offlineStorage';
 import * as api from './api';
-import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon, Volume2 } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon, Volume2, Target } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   checkAlarms,
@@ -81,6 +82,15 @@ export default function App() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [selectedDateFilter, setSelectedDateFilter] = useState(null);
   const [createModalInitialDate, setCreateModalInitialDate] = useState('');
+
+  // Deep Focus Mode state
+  const [isFocusOpen, setIsFocusOpen] = useState(false);
+  const [focusTargetTask, setFocusTargetTask] = useState(null);
+
+  const handleOpenFocus = (targetTask = null) => {
+    setFocusTargetTask(targetTask || null);
+    setIsFocusOpen(true);
+  };
 
   const cursorGlowRef = useRef(null);
   const tasksRef = useRef(tasks);
@@ -355,6 +365,18 @@ export default function App() {
                   {/* Action buttons */}
                   <div className="flex flex-wrap items-center gap-2 mt-2.5">
                     <button
+                      onClick={() => {
+                        const target = alarmToast;
+                        dismissAlarmToast();
+                        handleOpenFocus(target);
+                      }}
+                      title="Start 25m Deep Focus Session with Lofi Beats"
+                      className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all cursor-pointer shadow-md inline-flex items-center gap-1.5"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                      <span>Start Focus (25m) 🎧</span>
+                    </button>
+                    <button
                       onClick={() => speakAlarmAnnouncement(alarmToast)}
                       title="बोलकर सुनाएं (Repeat Voice)"
                       className="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
@@ -426,6 +448,7 @@ export default function App() {
               onOpenInstallModal={() => setIsInstallModalOpen(true)}
               onOpenSettings={() => setIsSettingsOpen(true)}
               onOpenCalendar={() => setIsCalendarOpen(true)}
+              onOpenFocus={() => handleOpenFocus()}
               selectedDateFilter={selectedDateFilter}
               streakCount={streakCount}
               tasksCount={counts.all}
@@ -521,6 +544,7 @@ export default function App() {
               onToggleComplete={handleToggleComplete}
               onOpenEdit={handleOpenEdit}
               onDelete={handleDeleteTask}
+              onStartFocus={handleOpenFocus}
               loading={loading}
               error={error}
               totalTasks={counts.all}
@@ -586,12 +610,23 @@ export default function App() {
         }}
       />
 
+      {/* Deep Focus Mode with Pomodoro & Ambient Lofi Beats */}
+      <FocusModal
+        isOpen={isFocusOpen}
+        onClose={() => setIsFocusOpen(false)}
+        task={focusTargetTask}
+        tasks={tasks}
+        onCompleteTask={handleToggleComplete}
+        onShowToast={showToast}
+      />
+
       {/* Mobile-Friendly Floating Bottom Navigation Dock */}
       <BottomNav
         activeFilter={filter}
         onFilterChange={setFilter}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenFocus={() => handleOpenFocus()}
         todayCount={counts.today}
         pendingCount={counts.pending}
       />
