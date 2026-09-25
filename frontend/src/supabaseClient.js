@@ -7,8 +7,11 @@ let cachedClient = null;
 let lastUrl = null;
 let lastKey = null;
 
+const DEFAULT_SUPABASE_URL = 'https://njlhrjfyyueyiqfmdyqy.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_oZYorcmSZVAYozSeJkCV_g_qlYXLkEF';
+
 /**
- * Retrieves the current Supabase configuration from localStorage or Vite env vars.
+ * Retrieves the current Supabase configuration from localStorage, Vite env vars, or built-in defaults.
  */
 export function getSupabaseConfig() {
   const localUrl = localStorage.getItem(STORAGE_URL_KEY)?.trim();
@@ -17,14 +20,14 @@ export function getSupabaseConfig() {
   const envUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
   const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
-  const url = localUrl || envUrl || '';
-  const key = localKey || envKey || '';
+  const url = localUrl || envUrl || DEFAULT_SUPABASE_URL;
+  const key = localKey || envKey || DEFAULT_SUPABASE_KEY;
 
   return {
     url,
     key,
     isConfigured: Boolean(url && key && url.startsWith('http')),
-    source: localUrl ? 'custom' : (envUrl ? 'env' : 'none'),
+    source: localUrl ? 'custom' : (envUrl ? 'env' : 'default'),
   };
 }
 

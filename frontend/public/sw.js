@@ -1,11 +1,14 @@
 // Personal Work / Recall-me — Progressive Web App Service Worker
-const CACHE_NAME = 'recall-me-v2';
+const CACHE_NAME = 'recall-me-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/pwa-icon.svg',
-  '/favicon.svg'
+  '/favicon.svg',
+  '/pwa-192.png',
+  '/pwa-512.png',
+  '/alarmWorker.js'
 ];
 
 // Install: Cache critical assets

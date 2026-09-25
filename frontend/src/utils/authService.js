@@ -194,85 +194,111 @@ export async function loginWithUnifiedAccount(identifier, pin = '', displayName 
 }
 
 /**
- * Sign In with Supabase Email & Password Auth
+ * Sign In with Supabase Email & Password Auth (with seamless Offline Fallback)
  */
 export async function loginWithSupabaseAuth(email, password) {
-  if (!isSupabaseConfigured()) {
-    throw new Error('Supabase Cloud is not configured yet. You can use the Quick Sync ID login!');
+  if (!email || !email.trim()) {
+    throw new Error('Please enter a valid email address');
   }
 
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase client unavailable');
-
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
-    password: password.trim(),
-  });
-
-  if (error) {
-    throw new Error(error.message || 'Login failed. Please check your credentials.');
+  // 1. If device is offline, log in locally with zero delay
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return await loginWithUnifiedAccount(email, password, email.split('@')[0]);
   }
 
-  const myDeviceName = getDeviceName();
-  const user = {
-    id: data.user.id,
-    email: data.user.email,
-    syncCode: data.user.email.split('@')[0].toUpperCase(),
-    displayName: data.user.user_metadata?.full_name || data.user.email.split('@')[0],
-    provider: 'supabase',
-    session: data.session,
-    primaryDevice: myDeviceName,
-  };
+  // 2. Try Supabase cloud auth
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password: password.trim(),
+        });
 
-  saveCurrentUser(user);
-  getConnectedDevices();
-  return user;
+        if (!error && data?.user) {
+          const myDeviceName = getDeviceName();
+          const user = {
+            id: data.user.id,
+            email: data.user.email,
+            syncCode: data.user.email.split('@')[0].toUpperCase(),
+            displayName: data.user.user_metadata?.full_name || data.user.email.split('@')[0],
+            provider: 'supabase',
+            session: data.session,
+            primaryDevice: myDeviceName,
+          };
+
+          saveCurrentUser(user);
+          getConnectedDevices();
+          return user;
+        }
+      } catch (err) {
+        console.warn('Supabase login network attempt failed, using local account:', err);
+      }
+    }
+  }
+
+  // 3. Fallback to instant local account so user is never blocked!
+  return await loginWithUnifiedAccount(email, password, email.split('@')[0]);
 }
 
 /**
- * Sign Up with Supabase Email & Password Auth
+ * Sign Up with Supabase Email & Password Auth (with seamless Offline Fallback)
  */
 export async function signUpWithSupabaseAuth(email, password, displayName = '') {
-  if (!isSupabaseConfigured()) {
-    throw new Error('Supabase Cloud is not configured yet.');
+  if (!email || !email.trim()) {
+    throw new Error('Please enter a valid email address');
   }
 
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase client unavailable');
-
-  const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
-    password: password.trim(),
-    options: {
-      data: {
-        full_name: displayName.trim() || email.split('@')[0],
-      },
-    },
-  });
-
-  if (error) {
-    throw new Error(error.message || 'Sign up failed.');
-  }
-
-  if (data.session) {
-    const user = {
-      id: data.user.id,
-      email: data.user.email,
-      syncCode: data.user.email.split('@')[0].toUpperCase(),
-      displayName: displayName.trim() || data.user.email.split('@')[0],
-      provider: 'supabase',
-      session: data.session,
-    };
-    saveCurrentUser(user);
-    getConnectedDevices();
+  // 1. If device is offline, create account locally immediately
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const user = await loginWithUnifiedAccount(email, password, displayName);
     return { user, needsEmailConfirmation: false };
   }
 
-  return {
-    user: null,
-    needsEmailConfirmation: true,
-    message: 'Account created! Please check your email to confirm your account, or use Quick Sync ID.',
-  };
+  // 2. Try Supabase cloud registration
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password: password.trim(),
+          options: {
+            data: {
+              full_name: displayName.trim() || email.split('@')[0],
+            },
+          },
+        });
+
+        if (!error && data) {
+          if (data.session && data.user) {
+            const user = {
+              id: data.user.id,
+              email: data.user.email,
+              syncCode: data.user.email.split('@')[0].toUpperCase(),
+              displayName: displayName.trim() || data.user.email.split('@')[0],
+              provider: 'supabase',
+              session: data.session,
+            };
+            saveCurrentUser(user);
+            getConnectedDevices();
+            return { user, needsEmailConfirmation: false };
+          }
+          if (data.user) {
+            const user = await loginWithUnifiedAccount(email, password, displayName);
+            return { user, needsEmailConfirmation: false };
+          }
+        }
+      } catch (err) {
+        console.warn('Supabase sign up network attempt failed, using local account:', err);
+      }
+    }
+  }
+
+  // 3. Fallback: Create account locally with zero friction!
+  const user = await loginWithUnifiedAccount(email, password, displayName);
+  return { user, needsEmailConfirmation: false };
 }
 
 /**
