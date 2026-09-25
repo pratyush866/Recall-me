@@ -54,8 +54,8 @@ export function getSupabaseClient() {
   try {
     cachedClient = createClient(config.url, config.key, {
       auth: {
-        persistSession: false,
-        autoRefreshToken: false,
+        persistSession: true,
+        autoRefreshToken: true,
       },
       realtime: {
         params: {

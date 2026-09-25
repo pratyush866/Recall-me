@@ -241,7 +241,8 @@ h1, h2, h3, .font-heading {
   width: 7px;
   height: 7px;
   border-radius: 9999px;
-  background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  background: #6366f1;
+  box-shadow: 0 0 8px #6366f1;
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Sparkles, Clock, Settings, Plus, Target } from 'lucide-react';
+import { Layers, Sparkles, Clock, Settings, Plus, Target, User } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function BottomNav({
@@ -8,6 +8,8 @@ export default function BottomNav({
   onOpenCreateModal,
   onOpenSettings,
   onOpenFocus,
+  onOpenAuthModal,
+  user = null,
   todayCount,
   pendingCount,
 }) {
@@ -111,14 +113,21 @@ export default function BottomNav({
           </button>
         )}
 
-        {/* Tab 5: Settings */}
+        {/* Tab 5: Settings / Sync */}
         <button
           type="button"
-          onClick={onOpenSettings}
-          className="flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
+          onClick={onOpenAuthModal || onOpenSettings}
+          title={user ? `Logged in as ${user.displayName}` : 'Login to sync devices'}
+          className="flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
         >
-          <Settings className="w-5 h-5 mb-0.5" />
-          <span className="text-[10px]">Settings</span>
+          {user ? (
+            <div className="w-5 h-5 rounded-md bg-gradient-to-r from-indigo-600 to-cyan-500 text-white font-black text-[9px] flex items-center justify-center mb-0.5 shadow-sm">
+              {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+            </div>
+          ) : (
+            <User className="w-5 h-5 mb-0.5 text-indigo-500" />
+          )}
+          <span className="text-[10px] font-bold">{user ? (user.displayName || 'Account') : 'Login'}</span>
         </button>
       </div>
     </div>

@@ -11,13 +11,20 @@ import SettingsModal from './components/SettingsModal';
 import CalendarModal from './components/CalendarModal';
 import BottomNav from './components/BottomNav';
 import FocusModal from './components/FocusModal';
+import UnifiedAuthModal from './components/UnifiedAuthModal';
 import { getStreak, recordTaskCompletion } from './utils/streakEngine';
 import { saveLocalTasks } from './utils/offlineStorage';
 import * as api from './api';
-import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon, Volume2, Target } from 'lucide-react';
+import {
+  getCurrentUser,
+  loginWithUnifiedAccount,
+  subscribeToCrossDeviceEvents,
+} from './utils/authService';
+import { RefreshCw, CheckCircle2, Bell, X, Calendar as CalendarIcon, Volume2, Target, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   checkAlarms,
+  checkMissedAlarms,
   requestNotificationPermission,
   playAlarmSound,
   speakAlarmAnnouncement,
@@ -70,8 +77,18 @@ export default function App() {
     taskData: null,
   });
   const [toast, setToast] = useState(null);
-  // Alarm-specific toast (separate, more prominent)
+  // Alarm-specific toast (active live alert)
   const [alarmToast, setAlarmToast] = useState(null);
+  // Missed reminder toast (occurred while device was off)
+  const [missedAlarmToast, setMissedAlarmToast] = useState(null);
+  // Unified Auth state
+  const [user, setUser] = useState(() => getCurrentUser());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  // Browser notification permission state
+  const [notifPermission, setNotifPermission] = useState(() => {
+    return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'granted';
+  });
+
   // PWA Install state
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -96,10 +113,11 @@ export default function App() {
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
 
-  // ─── Theme ───────────────────────────────────────────────────────────────
+  // ─── Theme: Default to LIGHT MODE as requested: "ui them default light set" ──
   const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('personal_work_theme') || localStorage.getItem('pytask_theme');
-    return saved ? saved === 'dark' : true; // Default to dark mode for ultra-modern aesthetic
+    const saved = localStorage.getItem('personal_work_theme');
+    // If explicitly saved as 'dark', return true; otherwise DEFAULT TO FALSE (LIGHT MODE)
+    return saved === 'dark';
   });
 
   useEffect(() => {
@@ -111,6 +129,26 @@ export default function App() {
       localStorage.setItem('personal_work_theme', 'light');
     }
   }, [darkMode]);
+
+  // ─── 1-Click Mobile Phone Pairing from URL (?sync_account=...) ─────────────
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const syncParam = params.get('sync_account') || params.get('sync');
+    if (syncParam) {
+      loginWithUnifiedAccount(syncParam)
+        .then((loggedUser) => {
+          setUser(loggedUser);
+          showToast(`Device paired with account ${loggedUser.displayName || syncParam}! 📲`);
+          loadTasks();
+        })
+        .catch((err) => console.warn('URL auto-pair error:', err));
+
+      // Clean query params from address bar
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
+  }, []);
 
   // ─── PWA Install Listener ────────────────────────────────────────────────
   useEffect(() => {
@@ -152,12 +190,20 @@ export default function App() {
   // ─── Alarm Toast ─────────────────────────────────────────────────────────
   const showAlarmToast = useCallback((task) => {
     setAlarmToast(task);
-    // Don't auto-close alarm toast — user must dismiss it
   }, []);
 
-  const dismissAlarmToast = () => {
+  const dismissAlarmToast = async () => {
     stopSpeaking();
+    const current = alarmToast;
     setAlarmToast(null);
+    if (current) {
+      // Sync acknowledgement across all connected devices so other phones/laptops silence too
+      try {
+        await api.acknowledgeAlarm(current.id, current);
+      } catch (e) {
+        console.warn('Acknowledge error:', e);
+      }
+    }
   };
 
   // Snooze: play sound again in 5 minutes
@@ -182,6 +228,16 @@ export default function App() {
       setTasks(data || []);
       setConnectionMode(api.getConnectionMode());
       if (isManualRefresh) showToast('Tasks synced', 'info');
+
+      // Check if active alarmToast was acknowledged by another device
+      if (alarmToast && data) {
+        const found = data.find((t) => t.id === alarmToast.id);
+        if (found && found.acknowledged_at) {
+          stopSpeaking();
+          setAlarmToast(null);
+          showToast('Reminder acknowledged on your other device ✓', 'info');
+        }
+      }
     } catch (err) {
       console.error(err);
       setError(err.message || 'Could not connect to database.');
@@ -203,23 +259,105 @@ export default function App() {
     };
   }, []);
 
-  // ─── Request Notification Permission on load ──────────────────────────────
+  // ─── Cross-Device Test Alarms and Heartbeat Subscription ─────────────────
   useEffect(() => {
-    requestNotificationPermission();
+    if (!user) return;
+    const unsub = subscribeToCrossDeviceEvents(
+      user,
+      (testPayload) => {
+        playAlarmSound();
+        showToast(testPayload.task || '🔊 Cross-Device Alarm Test!', 'info');
+      },
+      () => {
+        // Device presence update
+      }
+    );
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [user]);
+
+  // ─── Online / Offline State Sync ──────────────────────────────────────────
+  useEffect(() => {
+    const handleOnline = () => {
+      setConnectionMode(api.getConnectionMode());
+      showToast('Back online! Syncing tasks... 🌐');
+      api.syncOfflineQueue();
+      loadTasks();
+    };
+    const handleOffline = () => {
+      setConnectionMode('offline');
+      showToast('Offline Mode: running 100% locally 📴', 'info');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
-  // ─── Alarm Checker — runs every 30 seconds ────────────────────────────────
+  // ─── Request Notification Permission on load ──────────────────────────────
   useEffect(() => {
-    const tick = () => {
+    requestNotificationPermission().then((res) => {
+      if (res) setNotifPermission(res);
+    });
+  }, []);
+
+  // ─── Desktop Background Runner (Web Worker) ──────────────────────────────
+  // Uses dedicated Web Worker to bypass Chrome & Edge background tab throttling
+  // when browser window is minimized or inactive.
+  useEffect(() => {
+    let worker = null;
+    try {
+      worker = new Worker('/alarmWorker.js');
+      worker.postMessage({ action: 'START', interval: 2000 });
+      worker.onmessage = (e) => {
+        if (e.data?.type === 'TICK') {
+          checkAlarms(tasksRef.current, (firedTask) => {
+            showAlarmToast(firedTask);
+          });
+        }
+      };
+    } catch (err) {
+      console.warn('Background worker fallback to setInterval:', err);
+    }
+
+    // Secondary fallback timer
+    const intervalId = setInterval(() => {
       checkAlarms(tasksRef.current, (firedTask) => {
         showAlarmToast(firedTask);
       });
+    }, 4000);
+
+    return () => {
+      clearInterval(intervalId);
+      if (worker) {
+        worker.postMessage({ action: 'STOP' });
+        worker.terminate();
+      }
     };
-    // Fire once immediately in case app opened right on the alarm minute
-    tick();
-    const intervalId = setInterval(tick, 5 * 1000); // every 5 seconds for instant trigger
-    return () => clearInterval(intervalId);
   }, [showAlarmToast]);
+
+  // ─── Turned-Off Device Recovery Engine ────────────────────────────────────
+  // Checks if any reminders occurred while this phone or desktop was turned off
+  useEffect(() => {
+    if (tasks.length > 0) {
+      checkMissedAlarms(tasks, (missedTask, minutesLate) => {
+        setMissedAlarmToast({ task: missedTask, minutesLate });
+      });
+    }
+  }, [tasks]);
+
+  const dismissMissedAlarmToast = async () => {
+    if (missedAlarmToast?.task) {
+      try {
+        await api.acknowledgeAlarm(missedAlarmToast.task.id, missedAlarmToast.task);
+      } catch {}
+    }
+    setMissedAlarmToast(null);
+  };
 
   // ─── CRUD Handlers ────────────────────────────────────────────────────────
   const handleAddTask = async (taskPayload) => {
@@ -333,7 +471,74 @@ export default function App() {
       <div className="pytask-cursor-glow pointer-events-none" />
       <div className="pytask-top-light pointer-events-none" />
 
-      {/* ─── ALARM TOAST — big prominent banner ────────────────────────────── */}
+      {/* ─── MISSED ALARM TOAST (OCCURRED WHILE DEVICE WAS OFF) ───────────── */}
+      <AnimatePresence>
+        {missedAlarmToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -80 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -80 }}
+            transition={{ type: 'spring', damping: 22, stiffness: 280 }}
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-[105] w-[calc(100%-2rem)] max-w-md"
+          >
+            <div className="relative overflow-hidden bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 rounded-2xl shadow-2xl shadow-orange-500/30 p-4 border border-white/20">
+              <div className="flex items-start gap-3 relative z-10">
+                <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-white animate-bounce" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-black text-white/90 uppercase tracking-wider mb-0.5">
+                    ⚠️ Missed while this device was turned off ({missedAlarmToast.minutesLate}m ago)
+                  </p>
+                  <p className="text-sm font-extrabold text-white leading-tight truncate">
+                    {missedAlarmToast.task.task}
+                  </p>
+                  <p className="text-xs text-white/80 mt-0.5">
+                    Scheduled for {missedAlarmToast.task.alarm_time} · {missedAlarmToast.task.category || 'Task'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                    <button
+                      onClick={() => {
+                        const target = missedAlarmToast.task;
+                        dismissMissedAlarmToast();
+                        handleOpenFocus(target);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-white text-slate-950 font-black text-xs transition-all cursor-pointer shadow-md inline-flex items-center gap-1.5"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                      <span>Start Focus Now</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const target = missedAlarmToast.task;
+                        dismissMissedAlarmToast();
+                        handleToggleComplete(target.id, target);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
+                    >
+                      Mark Done ✓
+                    </button>
+                    <button
+                      onClick={dismissMissedAlarmToast}
+                      className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+                <button
+                  onClick={dismissMissedAlarmToast}
+                  className="p-1 rounded-lg hover:bg-white/20 text-white/70 hover:text-white transition-all cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ─── LIVE ALARM TOAST — prominent banner ────────────────────────────── */}
       <AnimatePresence>
         {alarmToast && (
           <motion.div
@@ -343,7 +548,7 @@ export default function App() {
             transition={{ type: 'spring', damping: 22, stiffness: 280 }}
             className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-sm"
           >
-            <div className="relative overflow-hidden bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 rounded-2xl shadow-2xl shadow-indigo-500/40 p-4">
+            <div className="relative overflow-hidden bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 rounded-2xl shadow-2xl shadow-indigo-500/40 p-4 border border-white/20">
               {/* Shimmer */}
               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2.5s_infinite]" />
 
@@ -449,6 +654,8 @@ export default function App() {
               onOpenSettings={() => setIsSettingsOpen(true)}
               onOpenCalendar={() => setIsCalendarOpen(true)}
               onOpenFocus={() => handleOpenFocus()}
+              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+              user={user}
               selectedDateFilter={selectedDateFilter}
               streakCount={streakCount}
               tasksCount={counts.all}
@@ -459,6 +666,44 @@ export default function App() {
               connectionMode={connectionMode}
             />
           </motion.div>
+
+          {/* Notification Permission Banner (1-Click Enable) */}
+          {notifPermission === 'default' && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-3 p-3 rounded-2xl bg-indigo-500/10 dark:bg-cyan-500/10 border border-indigo-500/25 dark:border-cyan-500/25 flex items-center justify-between gap-3 text-xs shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-indigo-800 dark:text-cyan-200 font-semibold">
+                <Bell className="w-4 h-4 text-indigo-500 dark:text-cyan-400 shrink-0 animate-bounce" />
+                <span>Enable notifications to hear voice alarms & reminders on time!</span>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await requestNotificationPermission();
+                  setNotifPermission(res);
+                  if (res === 'granted') showToast('Alarm notifications enabled! 🔔');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold cursor-pointer shrink-0 shadow-sm transition-all"
+              >
+                Allow
+              </button>
+            </motion.div>
+          )}
+
+          {notifPermission === 'denied' && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-3 p-3 rounded-2xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 flex items-center justify-between gap-3 text-xs shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>Notifications are blocked in your browser. Click the padlock 🔒 icon next to the URL to set Notifications to "Allow" for on-time alarm alerts!</span>
+              </div>
+            </motion.div>
+          )}
 
           {/* Stats Bar */}
           <motion.div variants={itemVariants} className="pytask-section mt-5 sm:mt-6">
@@ -556,13 +801,24 @@ export default function App() {
           <motion.div variants={itemVariants} className="flex justify-center mt-10 sm:mt-14 pb-20 sm:pb-6">
             <div className="pytask-footer-badge">
               <div className="pytask-live-dot" />
-              <span>Personal Work • Smart Alarm System Active</span>
+              <span>Personal Work • Smart Reminder Engine</span>
             </div>
           </motion.div>
         </main>
       </motion.div>
 
       {/* ─── Modals ───────────────────────────────────────────────────────────── */}
+      <UnifiedAuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onUserChanged={(updatedUser) => {
+          setUser(updatedUser);
+          loadTasks();
+        }}
+        onShowToast={showToast}
+        isOffline={api.isOffline()}
+      />
+
       <CreateTaskModal
         isOpen={isCreateModalOpen}
         onClose={() => {
@@ -596,6 +852,8 @@ export default function App() {
           loadTasks(true);
           setConnectionMode(api.getConnectionMode());
         }}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        user={user}
       />
 
       <CalendarModal
@@ -627,6 +885,8 @@ export default function App() {
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenFocus={() => handleOpenFocus()}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        user={user}
         todayCount={counts.today}
         pendingCount={counts.pending}
       />

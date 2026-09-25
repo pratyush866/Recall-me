@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Loader2, Sparkles, CornerDownLeft, Tag, Flag, Mic, MicOff, Calendar as CalendarIcon, Clock, Bell, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getLocalDateString, getTomorrowDateString, formatFriendlyDate, formatTime12Hour } from '../utils/dateUtils';
+import { parseNaturalLanguageTask } from '../utils/nlpTaskParser';
 
 export default function TaskInput({ onAddTask, loading }) {
   const [taskText, setTaskText] = useState('');
@@ -13,6 +14,9 @@ export default function TaskInput({ onAddTask, loading }) {
   const [submitting, setSubmitting] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState('');
+
+  // Live NLP parsing
+  const nlpResult = React.useMemo(() => parseNaturalLanguageTask(taskText), [taskText]);
 
   const categories = ['Work', 'Personal', 'Study', 'Project', 'Health', 'Finance'];
   const priorities = [
@@ -70,8 +74,16 @@ export default function TaskInput({ onAddTask, loading }) {
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         if (transcript) {
-          setTaskText((prev) => (prev ? `${prev} ${transcript}` : transcript));
+          const newText = taskText ? `${taskText} ${transcript}` : transcript;
+          setTaskText(newText);
           setShowOptions(true);
+
+          // Auto-apply Smart NLP detected parameters
+          const parsed = parseNaturalLanguageTask(newText);
+          if (parsed.dueDate) setDueDate(parsed.dueDate);
+          if (parsed.alarmTime) setAlarmTime(parsed.alarmTime);
+          if (parsed.priority) setPriority(parsed.priority);
+          if (parsed.category) setCategory(parsed.category);
         }
       };
 
@@ -99,18 +111,22 @@ export default function TaskInput({ onAddTask, loading }) {
       return;
     }
 
-    const targetDate = dueDate || (alarmTime ? getLocalDateString() : undefined);
+    const effectiveTask = nlpResult.hasDetections && nlpResult.cleanTitle ? nlpResult.cleanTitle : trimmed;
+    const effectiveDueDate = dueDate || nlpResult.dueDate || (alarmTime || nlpResult.alarmTime ? getLocalDateString() : undefined);
+    const effectiveAlarmTime = alarmTime || nlpResult.alarmTime || undefined;
+    const effectivePriority = priority !== 'Medium' ? priority : (nlpResult.priority || priority);
+    const effectiveCategory = category !== 'Work' ? category : (nlpResult.category || category);
 
     setError('');
     setSubmitting(true);
     try {
       await onAddTask({
-        task: trimmed,
-        priority,
-        category,
-        due_date: targetDate,
-        alarm_time: alarmTime || undefined,
-        alarm_date: alarmTime ? targetDate : undefined,
+        task: effectiveTask,
+        priority: effectivePriority,
+        category: effectiveCategory,
+        due_date: effectiveDueDate,
+        alarm_time: effectiveAlarmTime,
+        alarm_date: effectiveAlarmTime ? effectiveDueDate : undefined,
       });
       setTaskText('');
       setDueDate('');
@@ -152,7 +168,7 @@ export default function TaskInput({ onAddTask, loading }) {
                 if (error) setError('');
                 if (!showOptions && e.target.value) setShowOptions(true);
               }}
-              placeholder={isListening ? '🎙️ Listening... Bolna shuru karein!' : 'What do you want to accomplish next?'}
+              placeholder={isListening ? '🎙️ Listening... Bolna shuru karein!' : 'Type or speak naturally (e.g. "Kal shaam 5 baje physics assignment urgent")'}
               className="flex-1 bg-transparent px-2 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm font-medium focus:outline-none"
               disabled={submitting || loading}
             />
@@ -240,6 +256,49 @@ export default function TaskInput({ onAddTask, loading }) {
               )}
             </motion.button>
           </div>
+
+          {/* ── Live Smart NLP Auto-Detect Pill ──────────────────────────── */}
+          <AnimatePresence>
+            {nlpResult.hasDetections && taskText.trim().length >= 3 && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-1"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-indigo-600 dark:text-cyan-400">
+                    <Sparkles className="w-3 h-3 animate-spin" />
+                    <span>Magic Detected:</span>
+                  </span>
+                  {nlpResult.detectedChips.map((chip, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-500/30 text-[11px] font-bold text-indigo-900 dark:text-cyan-200 shadow-xs"
+                    >
+                      <span>{chip.icon}</span>
+                      <span>{chip.label}</span>
+                    </span>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (nlpResult.dueDate) setDueDate(nlpResult.dueDate);
+                    if (nlpResult.alarmTime) setAlarmTime(nlpResult.alarmTime);
+                    if (nlpResult.priority) setPriority(nlpResult.priority);
+                    if (nlpResult.category) setCategory(nlpResult.category);
+                    if (nlpResult.cleanTitle) setTaskText(nlpResult.cleanTitle);
+                    setShowOptions(true);
+                  }}
+                  className="text-[11px] font-extrabold text-violet-600 dark:text-cyan-400 hover:underline cursor-pointer ml-auto"
+                >
+                  Apply & Clean Title ✨
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Active Alarm & Date indicator pill */}
           {(alarmTime || dueDate) && (

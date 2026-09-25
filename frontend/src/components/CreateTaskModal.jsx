@@ -11,11 +11,14 @@ import {
   Sparkles,
   Flag,
   Tag,
-  Volume2
+  Volume2,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { playAlarmSound } from '../utils/alarmEngine';
 import { getLocalDateString, getTomorrowDateString, formatFriendlyDate, formatTime12Hour } from '../utils/dateUtils';
+import { parseNaturalLanguageTask } from '../utils/nlpTaskParser';
 
 export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDueDate = '' }) {
   const [taskText, setTaskText] = useState('');
@@ -39,6 +42,61 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDue
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [isListening, setIsListening] = useState(false);
+
+  // Live NLP parsing
+  const nlpResult = React.useMemo(() => parseNaturalLanguageTask(taskText), [taskText]);
+
+  // Speech Recognition (Voice Dictation)
+  const speechSupported = typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window);
+
+  const toggleListening = () => {
+    if (!speechSupported) {
+      setError('Voice dictation is supported in Chrome, Edge, and Safari.');
+      return;
+    }
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+    try {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'hi-IN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setError('');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        if (transcript) {
+          const newText = taskText ? `${taskText} ${transcript}` : transcript;
+          setTaskText(newText);
+          const parsed = parseNaturalLanguageTask(newText);
+          if (parsed.dueDate) {
+            setDueDate(parsed.dueDate);
+            setAlarmDate(parsed.dueDate);
+          }
+          if (parsed.alarmTime) {
+            setAlarmTime(parsed.alarmTime);
+            setHasAlarm(true);
+          }
+          if (parsed.priority) setPriority(parsed.priority);
+          if (parsed.category) setCategory(parsed.category);
+        }
+      };
+
+      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
 
   const categories = ['Work', 'Personal', 'Study', 'Project', 'Health', 'Finance'];
   const priorities = [
@@ -85,17 +143,24 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDue
       return;
     }
 
+    const effectiveTask = nlpResult.hasDetections && nlpResult.cleanTitle ? nlpResult.cleanTitle : trimmed;
+    const effectiveDueDate = dueDate || nlpResult.dueDate || (alarmTime || nlpResult.alarmTime ? getLocalDateString() : undefined);
+    const effectiveAlarmTime = (hasAlarm && alarmTime) || nlpResult.alarmTime || undefined;
+    const effectiveAlarmDate = effectiveAlarmTime ? (alarmDate || effectiveDueDate || getLocalDateString()) : undefined;
+    const effectivePriority = priority !== 'Medium' ? priority : (nlpResult.priority || priority);
+    const effectiveCategory = category !== 'Work' ? category : (nlpResult.category || category);
+
     setError('');
     setSubmitting(true);
     try {
       await onAddTask({
-        task: trimmed,
+        task: effectiveTask,
         description: description.trim() || undefined,
-        priority,
-        category,
-        due_date: dueDate || undefined,
-        alarm_time: hasAlarm && alarmTime ? alarmTime : undefined,
-        alarm_date: hasAlarm && alarmDate ? alarmDate : undefined,
+        priority: effectivePriority,
+        category: effectiveCategory,
+        due_date: effectiveDueDate,
+        alarm_time: effectiveAlarmTime,
+        alarm_date: effectiveAlarmDate,
       });
       // Reset form
       setTaskText('');
@@ -157,17 +222,78 @@ export default function CreateTaskModal({ isOpen, onClose, onAddTask, initialDue
           <form onSubmit={handleSubmit} className="space-y-4 mt-4">
             {/* Task Title */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                Task Title <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5 flex items-center justify-between">
+                <span>Task Title <span className="text-rose-500">*</span></span>
+                <span className="text-[10px] text-slate-400 font-normal lowercase">Hinglish / English voice & text</span>
               </label>
-              <input
-                type="text"
-                value={taskText}
-                onChange={(e) => setTaskText(e.target.value)}
-                placeholder="e.g., Submit project report, workout session..."
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 dark:focus:border-cyan-400 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all"
-                autoFocus
-              />
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  value={taskText}
+                  onChange={(e) => setTaskText(e.target.value)}
+                  placeholder={isListening ? '🎙️ Listening... Bolna shuru karein!' : 'e.g. "Kal shaam 5 baje physics assignment urgent"'}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 dark:focus:border-cyan-400 focus:ring-2 focus:ring-indigo-500/20 pl-3.5 pr-11 py-2.5 rounded-xl text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  title="Speak in Hindi/English (Bol kar likhein)"
+                  className={`absolute right-2 p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isListening ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-400 hover:text-indigo-600 hover:bg-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {/* Live NLP Detection Chips */}
+              <AnimatePresence>
+                {nlpResult.hasDetections && taskText.trim().length >= 3 && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black text-indigo-600 dark:text-cyan-400">
+                        <Sparkles className="w-3 h-3 animate-spin" />
+                        <span>Detected:</span>
+                      </span>
+                      {nlpResult.detectedChips.map((chip, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-500/30 text-[10px] font-bold text-indigo-900 dark:text-cyan-200"
+                        >
+                          <span>{chip.icon}</span>
+                          <span>{chip.label}</span>
+                        </span>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (nlpResult.dueDate) {
+                          setDueDate(nlpResult.dueDate);
+                          setAlarmDate(nlpResult.dueDate);
+                        }
+                        if (nlpResult.alarmTime) {
+                          setAlarmTime(nlpResult.alarmTime);
+                          setHasAlarm(true);
+                        }
+                        if (nlpResult.priority) setPriority(nlpResult.priority);
+                        if (nlpResult.category) setCategory(nlpResult.category);
+                        if (nlpResult.cleanTitle) setTaskText(nlpResult.cleanTitle);
+                      }}
+                      className="text-[10px] font-extrabold text-violet-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                    >
+                      Apply & Clean ✨
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Description Notes */}

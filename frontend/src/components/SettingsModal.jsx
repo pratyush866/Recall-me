@@ -15,7 +15,9 @@ import {
   RefreshCw,
   ExternalLink,
   Eye,
-  EyeOff
+  EyeOff,
+  Monitor,
+  User,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -30,7 +32,7 @@ import {
   stopSpeaking,
   VOICE_STYLES,
 } from '../utils/alarmEngine';
-import { Sparkles, Mic, User, Radio } from 'lucide-react';
+import { Sparkles, Mic, Radio } from 'lucide-react';
 import { getStreak } from '../utils/streakEngine';
 import {
   getSupabaseConfig,
@@ -72,6 +74,8 @@ export default function SettingsModal({
   tasks = [],
   onShowToast,
   onConfigChanged,
+  onOpenAuthModal,
+  user = null,
 }) {
   const [selectedTone, setSelectedTone] = useState('chime');
   const [playingTone, setPlayingTone] = useState(null);
@@ -262,6 +266,47 @@ export default function SettingsModal({
             </div>
 
             <div className="space-y-4 mt-4 max-h-[70vh] overflow-y-auto pr-1">
+              {/* ── 0. UNIFIED MULTI-DEVICE ACCOUNT & LOGIN ───────────────── */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-600/15 via-indigo-600/15 to-cyan-500/15 border border-indigo-500/35 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/30">
+                      <User className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                          {user ? `Account: ${user.displayName}` : 'Unified Multi-Device Sync'}
+                        </h3>
+                        {user ? (
+                          <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold shrink-0">
+                            Synced 🟢
+                          </span>
+                        ) : (
+                          <span className="text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold shrink-0">
+                            Not Linked
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {user ? `Code: ${user.syncCode} • Connected across devices` : 'Connect your phone & laptop to sync reminders'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      if (onOpenAuthModal) onOpenAuthModal();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-md transition-all cursor-pointer shrink-0"
+                  >
+                    {user ? 'Manage 📲' : 'Login / Sync 🚀'}
+                  </button>
+                </div>
+              </div>
+
               {/* ── 1. SUPABASE CLOUD DATABASE SYNC ────────────────────────── */}
               <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-cyan-500/10 border border-indigo-500/30">
                 <div className="flex items-center justify-between mb-2">
@@ -565,6 +610,26 @@ export default function SettingsModal({
                       </div>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* ── Desktop Background Mode ────────────────────────── */}
+              <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Monitor className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      Desktop Background Running
+                    </p>
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded-full font-bold">
+                      Active 🟢
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    Background Web Worker ensures alarms ring on desktop even when minimized. For background notifications when browser is closed, run <code className="bg-white/70 dark:bg-slate-900 px-1 py-0.5 rounded font-mono text-[10px]">python desktop_background_runner.py</code>.
+                  </p>
                 </div>
               </div>
 
